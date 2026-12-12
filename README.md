@@ -8,6 +8,7 @@ Výchozí ukázková scéna: fotka se dvěma auty, kde **Citroën = Fantomas** a
 
 | Cesta | Popis |
 |---|---|
+| `index.html` | **Aplikace** – titulní stránka, sběr dat, editor scén a zón, záznamy, přehledy s tepelnou mapou, nastavení. Na claude.ai běží se sdílenou databází, jinde (např. Vercel) ukládá data jen v daném zařízení. |
 | `prototyp.html` | Funkční prototyp (jedna scéna, dvě zóny, potvrzení, odpočet, uživatelé, záznamy, export CSV). Data ukládá do prohlížeče zařízení. Stačí otevřít v prohlížeči. |
 | `podklady/zadani.md` | Původní zadání |
 | `podklady/Fantomas a Medour.jpg` | Fotka ukázkové scény (4000 × 3000 px) |
