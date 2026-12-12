@@ -148,7 +148,7 @@ let dev=LS.get('fm.dev',null);if(!dev){dev='d'+rid();LS.set('fm.dev',dev)}
 /* ---------- úložiště: sdílená databáze, nebo jen toto zařízení ---------- */
 function localBackend(){
   const K='fm.local';let st=LS.get(K,{scenes:{},people:{},settings:{},rec:{}});const subs=[];
-  if(!st.seeded&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){st.seeded=1;st.scenes['demo-auta']={"name": "Auta na nábřeží", "img": "demo/auta.jpg", "w": 2000, "h": 1500, "confirm": true, "delay": 5, "outside": "ignore", "active": true, "order": 0, "ver": 1, "zones": [{"id": "zfantomas", "name": "Fantomas", "code": "F", "cat": "Citroën", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Medour", "code": "M", "cat": "Mercedes", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]};st.people.michael={name:'Michael',active:true};LS.set(K,st)}
+  if(!st.seeded&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){st.seeded=1;st.scenes['demo-auta']={"name": "Auta na nábřeží", "img": "demo/auta.jpg", "w": 2000, "h": 1500, "confirm": false, "delay": 5, "outside": "ignore", "active": true, "order": 0, "ver": 1, "zones": [{"id": "zfantomas", "name": "Fantomas", "code": "F", "cat": "Citroën", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Medour", "code": "M", "cat": "Mercedes", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]};st.people.michael={name:'Michael',active:true};LS.set(K,st)}
   const save=()=>{LS.set(K,st);subs.forEach(f=>f())};
   const arr=c=>Object.entries(st[c]||{}).map(([id,d])=>({id,...d}));
   return{
@@ -274,7 +274,7 @@ function viewCapture(id,force){
     if(z){const el=$(`#stage polygon[data-z="${CSS.escape(z.id)}"]`);el?.classList.add('fl');setTimeout(()=>el?.classList.remove('fl'),300)}
     const p=me();if(!p){pickPerson(()=>{});return}
     pend={id:rid(),t:'',p:p.id,pn:p.name,s:s.id,sn:s.name,z:z?z.id:null,zn:z?z.name:'Mimo zónu',zc:z?.code||'',c:z?.cat||'',x:+x.toFixed(4),y:+y.toFixed(4),v:s.ver||1};
-    if(s.confirm===false)countdown(s);else ask(s);
+    if(s.confirm===true)ask(s);else countdown(s);
   };
   capStats(s);
 }
@@ -408,7 +408,7 @@ async function newScene(file){
   if(!file)return;toast('Zpracovávám obrázek…');
   try{const im=await prepImage(file);let img,asset='';
     if(S.mode==='db'){if(!S.assets){toast('Nahrávat obrázky mohou jen editoři.');return}const a=await S.assets.upload(im.blob);img=a.url||('/_blob/'+a.id);asset=a.id}else img=im.data;
-    E={sc:{id:'x'+rid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,60)||'Nová scéna',img,asset,w:im.w,h:im.h,zones:[],confirm:true,delay:5,outside:'ignore',active:true,order:S.scenes.length,ver:0},isNew:true};
+    E={sc:{id:'x'+rid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,60)||'Nová scéna',img,asset,w:im.w,h:im.h,zones:[],confirm:false,delay:5,outside:'ignore',active:true,order:S.scenes.length,ver:0},isNew:true};
     go('editor-'+E.sc.id);
   }catch(e){toast('Obrázek se nepodařilo načíst'+(e&&e.message?': '+e.message:'.'))}
 }
@@ -429,7 +429,7 @@ function viewEditor(id){
   </div><div>
     <div class="card"><h3>Scéna</h3>
       <div class="f"><label for="en">Název</label><input id="en" value="${esc(s.name)}" maxlength="60"></div>
-      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ec" ${s.confirm!==false?'checked':''}> Ptát se „Chcete uložit…?“</label>
+      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ec" ${s.confirm===true?'checked':''}> Ptát se „Chcete uložit…?“</label>
       <div class="f"><label for="ed">Odpočet před uložením (s, 0 = hned)</label><input id="ed" type="number" min="0" max="60" value="${+(s.delay??5)}"></div>
       <div class="f"><label for="eo">Ťuknutí mimo zóny</label><select id="eo"><option value="ignore" ${s.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${s.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
       <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ea" ${s.active!==false?'checked':''}> Zobrazovat uživatelům</label>
