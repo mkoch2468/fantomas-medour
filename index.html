@@ -123,6 +123,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:9px 8px
 
 <main class="wrap" id="view"><p class="mut" style="padding:40px 0">Načítám aplikaci…</p></main>
 
+<footer class="wrap mut" style="font-size:13px;padding-bottom:24px">Verze <span id="ver"></span></footer>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -141,6 +142,7 @@ function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);retu
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
 
+const VER='1.3 · 12. 12. 2026';$('#ver').textContent=VER+' · '+(location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':location.hostname||'místní soubor');
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false};
 let B=null;
 let dev=LS.get('fm.dev',null);if(!dev){dev='d'+rid();LS.set('fm.dev',dev)}
