@@ -64,6 +64,15 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .ovl.tl{top:10px;left:10px}.ovl.tr{top:10px;right:10px}
 .pill{background:rgba(15,21,27,.72);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;backdrop-filter:blur(4px);cursor:pointer;min-height:34px}
 .pill.on{background:var(--acc);color:var(--on)}
+.capwrap{display:flex;gap:14px;justify-content:center;align-items:flex-start}.capwrap .stagewrap{flex:0 1 auto}
+.pick{width:300px;flex:none;padding:14px;max-height:calc(100dvh - var(--hh) - 48px);overflow:auto}
+.capwrap.on .stage img{max-width:calc(100vw - 350px)}
+@media(max-width:760px){.capwrap{flex-direction:column;align-items:center}.pick{width:100%;max-width:520px}.capwrap.on .stage img{max-width:100%;max-height:calc(50dvh - var(--hh))}}
+.stage polygon.pk{fill-opacity:.4!important;stroke-opacity:1!important;stroke-width:5;animation:pk 1s ease-in-out infinite alternate}@keyframes pk{from{fill-opacity:.18}to{fill-opacity:.45}}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opt{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;text-align:start;width:100%}
+.opt.on{border-color:var(--acc);background:var(--acc2)}.opt .ck{width:24px;height:24px;border-radius:6px;border:2px solid var(--mut);display:grid;place-items:center;flex:none;font-size:15px}.opt.on .ck{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.cdbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 4px}.cdbar i{display:block;height:100%;background:var(--acc);width:0}
 .foot{font-size:12px;color:var(--mut);text-align:center;padding:6px 0 10px}
 .empty{text-align:center;padding:48px 16px;max-width:560px;margin:24px auto}
 </style>
@@ -161,7 +170,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.5 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.6 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -296,7 +305,7 @@ function render(force){
 }
 
 /* ---------- úvodní strana: obrázek přes celou plochu ---------- */
-let pend=null,showZ=LS.get('fm.sz',false);
+let showZ=LS.get('fm.sz',false);
 function zonesSvg(p){const W=1000,H=1000*(p.h||750)/(p.w||1000);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${[...(p.zones||[])].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))}"></polygon>`).join('')}</svg>`}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
@@ -306,9 +315,9 @@ function viewCapture(force){
   if(!p){v.dataset.cap='';v.innerHTML=`<div class="card empty"><h3>${S.loaded?'Zatím žádný projekt':'Načítám…'}</h3>${S.loaded?`<p class="mut">${S.admin?'Otevři Nastavení → Projekt, nahraj obrázek nebo výkres a nakresli zóny.':'Správce zatím žádný projekt nepřipravil.'}</p>${S.admin?'<button class="btn p" id="go-set">Otevřít Nastavení</button>':''}`:''}</div>`;$('#go-set')&&($('#go-set').onclick=()=>openSet('projekt'));return}
   const key=p.id+':'+(p.ver||0);
   if(!force&&v.dataset.cap===key){capCount(p);return}
-  v.dataset.cap=key;LS.set('fm.last',p.id);
-  v.innerHTML=`<div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(p.img)}" alt="${esc(p.name)}">${zonesSvg(p)}
-    <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div>`;
+  v.dataset.cap=key;LS.set('fm.last',p.id);clearInterval(timer);timer=null;PK=null;
+  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(p.img)}" alt="${esc(p.name)}">${zonesSvg(p)}
+    <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" hidden aria-live="polite"></aside></div>`;
   $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
   $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
   $('#stage').onclick=e=>{
@@ -319,29 +328,47 @@ function viewCapture(force){
   capCount(p);
 }
 function capCount(p){const n=items().filter(i=>i.s===p.id&&i.st==='ok'&&i.t.startsWith(today())).length;const el=$('#cnt');if(el)el.textContent=`Dnes ${n}`}
+let PK=null;
 function tap(p,x,y){
   const z=hit(p,x,y),c=cfg();
   if(!z&&c.outside!=='record'){toast('Tady není žádná zóna.');return}
-  if(z){const el=$(`#stage polygon[data-z="${CSS.escape(z.id)}"]`);el?.classList.add('fl');setTimeout(()=>el?.classList.remove('fl'),300)}
   if(!person){pickPerson(()=>tap(p,x,y));return}
+  if(PK)stopPick();
   const os=z?outsOf(p,z):[];
-  const go=o=>{pend={id:rid(),t:'',p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x:+x.toFixed(4),y:+y.toFixed(4),v:p.ver||1,col:o?.color||''};
-    if(c.confirm===true)ask();else countdown()};
-  if(os.length>1){modal(`<h3>${esc(z.name)}</h3><p>Vyber, co uložit.</p><div class="plist">${os.map(o=>`<button data-o="${esc(o.id)}"><span class="sw" style="background:${esc(o.color)}"></span>${esc(o.name)}${o.code?` <span class="mut">· ${esc(o.code)}</span>`:''}</button>`).join('')}</div><div class="row" style="margin-top:14px"><button class="btn" id="mc">Zrušit</button></div>`);
-    for(const b of $$('[data-o]'))b.onclick=()=>go(os.find(o=>o.id===b.dataset.o));$('#mc').onclick=closeM;return}
-  go(os[0]||null);
+  PK={p,z,x:+x.toFixed(4),y:+y.toFixed(4),os,sel:new Set(os.length?[os[0].id]:[]),tot:Math.max(0,+(c.delay??5)),man:c.confirm===true};
+  if(!PK.tot&&!PK.man&&os.length<=1){commitPick('ok');return}
+  showPick();if(!PK.man)restartCd();
 }
-function ask(){modal(`<h3>Chcete uložit ${esc(pend.zn)}?</h3><p>${esc(pend.pn)} · ${esc(pend.sn)}</p><div class="row"><button class="btn" id="no">Ne</button><button class="btn p" id="yes">Ano</button></div>`);
-  $('#yes').focus();$('#no').onclick=()=>{done('ne');closeM()};$('#yes').onclick=countdown}
-function countdown(){
-  const tot=Math.max(0,+(cfg().delay??5));if(!tot){closeM();done('ok');return}
-  const end=Date.now()+tot*1000,C=326.7;
-  modal(`<h3>Ukládám ${esc(pend.zn)}</h3><p>${esc(pend.pn)} · ještě můžeš zrušit</p><div class="ring"><svg width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="${esc(pend.col||'var(--acc)')}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}"/></svg><b id="num">${tot}</b></div><div class="row"><button class="btn d" id="cx" style="font-size:18px">Zrušit</button></div>`);
-  $('#cx').focus();$('#cx').onclick=()=>{clearInterval(timer);timer=null;closeM();done('zrus');toast('Zrušeno.')};
-  const tick=()=>{const l=Math.max(0,end-Date.now());$('#num').textContent=Math.ceil(l/1000);$('#arc').setAttribute('stroke-dashoffset',C*(1-l/(tot*1000)));if(l<=0){clearInterval(timer);timer=null;closeM();done('ok')}};
-  clearInterval(timer);tick();timer=setInterval(tick,100);
+function showPick(){
+  const{z,os}=PK,a=$('#pick');$('#capwrap').classList.add('on');
+  for(const el of $$('#stage polygon'))el.classList.toggle('pk',!!z&&el.dataset.z===z.id);
+  a.hidden=false;
+  a.innerHTML=`<h3>${esc(z?z.name:'Mimo zónu')}</h3><p class="mut" style="margin:2px 0 0;font-size:14px">${esc(person.name)} · ${os.length>1?'zaškrtni všechny volby, které platí':os.length?'výstup z číselníku':'zóna nemá položky číselníku'}</p>
+  <div class="opts">${os.map(o=>`<button class="opt" data-o="${esc(o.id)}"><span class="ck"></span><span class="sw" style="background:${esc(o.color)}"></span><span class="grow">${esc(o.name)}</span>${o.code?`<span class="mut">${esc(o.code)}</span>`:''}</button>`).join('')||`<div class="opt on" style="cursor:default"><span class="grow">${esc(z?z.name:'Mimo zónu')}</span></div>`}</div>
+  <div id="cdt" class="mut" style="font-weight:600;font-size:14px"></div><div class="cdbar"><i id="cdb"></i></div>
+  <div class="row" style="margin-top:10px">${PK.man?'<button class="btn p grow" id="psv">Uložit</button>':''}<button class="btn d grow" id="pcx">Zrušit</button></div>`;
+  for(const b of a.querySelectorAll('[data-o]'))b.onclick=e=>{e.stopPropagation();const id=b.dataset.o;PK.sel.has(id)?PK.sel.delete(id):PK.sel.add(id);paintPick();
+    if(!PK.sel.size)stopCd('Vyber aspoň jednu volbu.');else if(!PK.man)restartCd()};
+  $('#pcx').onclick=()=>{commitPick('zrus');toast('Zrušeno.')};
+  if($('#psv'))$('#psv').onclick=()=>{if(PK.os.length&&!PK.sel.size)return;restartCd()};
+  paintPick();if(PK.man)stopCd('Zkontroluj volbu a stiskni Uložit.');
 }
-function done(st){if(!pend)return;const{col,...it}=pend;it.t=nowIso();it.st=st;pend=null;addRecord(it);if(st==='ok')toast(`Uloženo: ${it.zn}`);const p=cur();if(p)capCount(p)}
+function paintPick(){for(const b of $$('#pick [data-o]')){const on=PK.sel.has(b.dataset.o);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('.ck').textContent=on?'✓':''}}
+function restartCd(){
+  clearInterval(timer);if(!PK.tot){commitPick('ok');return}
+  PK.end=Date.now()+PK.tot*1000;
+  const tick=()=>{if(!PK){clearInterval(timer);timer=null;return}const l=Math.max(0,PK.end-Date.now()),tt=$('#cdt'),bb=$('#cdb');
+    if(tt)tt.textContent=`Ukládám za ${Math.ceil(l/1000)} s – kliknutím na volbu odpočet začne znovu`;if(bb)bb.style.width=(100*(1-l/(PK.tot*1000)))+'%';
+    if(l<=0){clearInterval(timer);timer=null;commitPick('ok')}};
+  tick();timer=setInterval(tick,100);
+}
+function stopCd(msg){clearInterval(timer);timer=null;const tt=$('#cdt'),bb=$('#cdb');if(tt)tt.textContent=msg||'';if(bb)bb.style.width='0'}
+function stopPick(){clearInterval(timer);timer=null;PK=null;$('#capwrap')?.classList.remove('on');const a=$('#pick');if(a){a.hidden=true;a.innerHTML=''}for(const el of $$('#stage polygon.pk'))el.classList.remove('pk')}
+function commitPick(st){
+  if(!PK)return;const{p,z,x,y,os,sel}=PK,chosen=os.filter(o=>sel.has(o.id)),list=chosen.length?chosen:[null],t=nowIso(),g=rid();
+  for(const o of list)addRecord({id:rid(),g,t,p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x,y,v:p.ver||1,st});
+  stopPick();if(st==='ok')toast('Uloženo: '+list.map(o=>o?o.name:(z?z.name:'Mimo zónu')).join(', '));capCount(p);
+}
 
 /* ---------- přehledy ---------- */
 function viewStats(){
@@ -474,7 +501,7 @@ function panelStorage(P){
   const c=cfg(),n95=items().length;
   P.innerHTML=`<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
   <div class="sec"><div class="f"><label for="sd">Odpočet před uložením (sekundy, 0 = hned)</label><input id="sd" type="number" min="0" max="60" value="${+c.delay}" ${S.admin?'':'disabled'} style="max-width:160px"></div>
-   <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Před odpočtem se ptát „Chcete uložit…?“</label>
+   <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Nespouštět odpočet automaticky – uložit až tlačítkem Uložit</label>
    <div class="f"><label for="so">Ťuknutí mimo zóny</label><select id="so" ${S.admin?'':'disabled'} style="max-width:360px"><option value="ignore" ${c.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${c.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
    ${S.admin?'<button class="btn p" id="ss">Uložit</button>':ro()}</div>
   <div class="sec"><h3 style="font-size:16px">Úložiště</h3>
