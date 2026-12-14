@@ -161,7 +161,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.3 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.4 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -507,7 +507,7 @@ function viewEditor(id){
     <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b><button class="btn p" id="esv">Uložit zóny</button></div>
     <div class="tbar"><button class="btn s" data-t="auto">Detekovat zónu automaticky</button><label for="atol">Citlivost</label><input type="range" id="atol" min="8" max="90" value="${LS.get('fm.atol',32)}"><span class="acts"><button class="btn s p" id="aok">Použít zónu</button><button class="btn s" id="acan">Zrušit návrh</button></span></div>
     <p class="hint">Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; Citlivost určuje, jak daleko se oblast rozlije (platí i pro nástroj Podle obrysu). Každé další ťuknutí přidá k návrhu další část. <b id="ainfo"></b></p>
-    <div class="tbar"><button class="btn s" data-t="draw">Kreslit</button><button class="btn s" data-t="trace">Podle obrysu</button><button class="btn s" data-t="hv">Vodorovně / Vertikálně</button><button class="btn s" data-t="perp">Kolmo</button><button class="btn s" data-t="move">Posun</button><button class="btn s" id="und" title="Zpět o krok (Ctrl+Z)" aria-label="Zpět o krok">↶</button><span class="acts"><button class="btn s p" id="dok">Použít zónu</button><button class="btn s" id="dcan">Zrušit návrh</button></span></div>
+    <div class="tbar"><button class="btn s" data-t="draw">Kreslit</button><button class="btn s" data-t="trace">Podle obrysu</button><button class="btn s" data-t="hv">Vodorovně / Vertikálně</button><button class="btn s" data-t="perp">Kolmo</button><button class="btn s" data-t="move">Posun</button><button class="btn s" id="und" title="Zpět o krok (Ctrl+Z)" aria-label="Zpět o krok">↶</button></div>
     <p class="hint" id="hint"></p>
     <div class="stagewrap"><div class="stage ed"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
   </div><div><div class="card"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div></div></div>`;
@@ -515,8 +515,6 @@ function viewEditor(id){
   const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
   for(const b of $$('[data-t]'))b.onclick=()=>{const t=b.dataset.t;if(!DRAWT.includes(t)){E.draft=[];E.tr=null}E.tool=t;E.hov=null;E.snapI=-1;edDraw()};
   $('#und').onclick=undo;
-  $('#dok').onclick=()=>{if(E.draft.length>=3)addZone(E.draft)};
-  $('#dcan').onclick=()=>{E.draft=[];E.tr=null;E.hov=null;E.snapI=-1;edDraw()};
   $('#esv').onclick=async()=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));$('#esv').disabled=true;if(await saveProj(q))toast('Zóny uloženy.');$('#esv').disabled=false};
   $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.tool==='auto'&&E.seeds.length)runAuto()};
   $('#acan').onclick=()=>{E.auto=null;E.seeds=[];$('#ainfo').textContent='';edDraw()};
@@ -533,7 +531,7 @@ function hintText(){
   const t=E.tool,cl=' Když se přiblížíš k dřívějšímu bodu, objeví se kolem něj kolečko – kliknutím obrazec uzavřeš.';
   if(t==='auto')return 'Režim automatické detekce – ťukej do objektu na obrázku.';
   if(t==='move')return 'Klikni na zónu a vyber ji. Táhnutím zónu posuneš, táhnutím bílého bodu změníš její tvar.';
-  if(t==='draw')return 'Klikáním přidáváš body, aplikace je spojuje čarou.'+cl+' Obrazec uzavře i tlačítko Použít zónu.';
+  if(t==='draw')return 'Klikáním přidáváš body, aplikace je spojuje čarou.'+cl;
   if(t==='trace')return !E.tr?'Klikni na obrys nebo čáru, kterou chceš sledovat – zvýrazní se modře.':E.tr.start==null?'Klikni na začátek úseku na modrém obrysu. Kliknutím mimo obrys vybereš jiný.':'Klikni na konec úseku – čára povede po obrysu. Další kliknutí pokračují dál.'+cl;
   if(t==='hv')return 'Další bod se zarovná vodorovně nebo svisle k předchozímu, podle toho, kam míříš.'+cl;
   if(t==='perp')return 'Další bod povede čáru kolmo na předchozí úsek.'+cl;
@@ -543,7 +541,7 @@ function edDraw(){
   const s=E.sc,W=1000,H=1000*s.h/s.w,svg=$('#esvg');if(!svg)return;
   const n=E.draft.length,svgW=svg.getBoundingClientRect().width||1000;
   for(const b of $$('[data-t]')){const t=b.dataset.t;b.classList.toggle('on',t===E.tool);b.disabled=(t==='hv'&&n<1)||(t==='perp'&&n<2)||(t==='move'&&!s.zones.length)}
-  $('#aok').disabled=!(E.tool==='auto'&&E.auto);$('#acan').disabled=!(E.seeds.length||E.auto);$('#dok').disabled=n<3;$('#dcan').disabled=!(n||E.tr);
+  $('#aok').disabled=!(E.tool==='auto'&&E.auto);$('#acan').disabled=!(E.seeds.length||E.auto);
   $('#hint').textContent=hintText();
   const P=pts=>pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
   let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z.pts)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
