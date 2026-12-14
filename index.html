@@ -4,25 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fantomas a Medour</title>
-<meta name="claude:search" content="Aplikace pro záznam kliknutí do zón na obrázcích a výkresech. Uživatel vybere scénu, ťukne do zóny, potvrdí a po odpočtu se uloží osoba, zóna a čas do sdílené databáze. Obsahuje editor scén a zón, přehled záznamů, statistiky s tepelnou mapou a export CSV. Podobá se počítadlu kliknutí nebo aplikaci pro sběr dat z provozu.">
+<meta name="claude:search" content="Aplikace pro záznam kliknutí do zón na obrázcích a výkresech. Nahoře je lišta s logem, výběrem projektu a jména, Přehledy a Nastavení, pod ní obrázek přes celou plochu. Ťuknutí do zóny spustí odpočet a uloží osobu, výstup z číselníku a čas do sdílené databáze. Obsahuje editor zón, číselník, export CSV a statistiky s tepelnou mapou.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--nav:#151d25;--bg:light-dark(#f3f5f8,#0e141a);--card:light-dark(#fff,#18212b);--ink:light-dark(#151d25,#e6ebf0);--mut:light-dark(#5b6673,#9aa6b2);--line:light-dark(#dde3ea,#2a3542);--acc:light-dark(#3557d4,#7f9ff5);--acc2:light-dark(#e8eefc,#22304a);--on:light-dark(#fff,#0e1520);--ok:#2f9e6e;--bad:#d64545}
+:root{color-scheme:light dark;--nav:#151d25;--bg:light-dark(#f3f5f8,#0e141a);--card:light-dark(#fff,#18212b);--ink:light-dark(#151d25,#e6ebf0);--mut:light-dark(#5b6673,#9aa6b2);--line:light-dark(#dde3ea,#2a3542);--acc:light-dark(#3557d4,#7f9ff5);--acc2:light-dark(#e8eefc,#22304a);--on:light-dark(#fff,#0e1520);--bad:#d64545;--hh:64px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.1;margin:0}h2{font-size:20px;margin:28px 0 12px}
+h1,h2,h3{line-height:1.1;margin:0}h3{font-size:18px}
 button,select,input{font:inherit;color:inherit}
-.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:inherit}
 .btn.p{background:var(--acc);color:var(--on);border-color:var(--acc)}.btn.d{color:var(--bad)}.btn.s{min-height:36px;padding:0 12px;font-size:14px}
-.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px;width:100%}
 input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-.mut{color:var(--mut)}.wrap{max-width:1240px;margin:0 auto;padding:0 16px 48px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
-.scroll{overflow-x:auto}
+label.row{flex-wrap:nowrap}.mut{color:var(--mut)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}.scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -32,104 +31,119 @@ input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--acc)}
 
 <style>
 header{background:var(--nav);color:#e6ebf0;position:sticky;top:0;z-index:10}
-header .in{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-header img{height:30px;display:block}
-header nav{display:flex;gap:4px;overflow-x:auto;order:3;width:100%}
-header nav a{color:#9aa6b2;text-decoration:none;padding:8px 12px;border-radius:8px;white-space:nowrap;font-weight:600}
-header nav a.on{color:#fff;background:#273342}
-.chip{margin-inline-start:auto;display:flex;align-items:center;gap:8px;background:#1e2833;border:1px solid #2f3c4b;color:#e6ebf0;border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:600}
-.dot{width:9px;height:9px;border-radius:50%;background:#2f9e6e;flex:none}.dot.w{background:#f5a524}.dot.e{background:#d64545}
-.sync{font-size:13px;color:#9aa6b2}
-@media(min-width:860px){header nav{order:0;width:auto}}
+header .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 16px;max-width:1600px;margin:0 auto}
+header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:block}
+.mid{display:grid;justify-items:start;gap:0}
+.mid button{background:none;border:0;color:inherit;cursor:pointer;padding:2px 6px;border-radius:8px;text-align:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mid button:hover{background:#273342}
+#bproj{font-size:clamp(18px,3vw,24px);font-weight:700;line-height:1.2}
+#bname{font-size:15px;color:#9fb5f7;font-weight:600}#bname.none{color:#f5a524}
+.hb{background:none;border:1px solid #2f3c4b;color:#e6ebf0;border-radius:10px;min-height:44px;padding:0 14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;position:relative}
+.hb.on{background:#273342;border-color:#3d4c5e}
+.hb .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#f5a524;display:none}.hb .dot.show{display:block}.hb .dot.e{background:#d64545}
+.hb svg{width:20px;height:20px;flex:none}
+@media(max-width:620px){.hb span{display:none}.hb{padding:0 11px}header .in{gap:8px;padding:8px 10px}header .logo img{height:24px}}
 </style>
-<header><div class="in">
-  <img src="data:image/png;base64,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" alt="OptiCen">
-  <nav id="nav"><a href="#domov">Domů</a><a href="#zaznamy">Záznamy</a><a href="#prehledy">Přehledy</a><a href="#nastaveni">Nastavení</a></nav>
-  <span class="sync" id="sync"></span>
-  <button class="chip" id="chip"><span class="dot" id="cdot"></span><span id="cname">Vyber osobu</span></button>
+<header id="hdr"><div class="in">
+  <a class="logo" href="#projekt" aria-label="Úvodní strana"><img src="data:image/png;base64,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" alt="OptiCen"></a>
+  <div class="mid"><button id="bproj" title="Vybrat projekt">Projekt ▾</button><button id="bname" class="none" title="Vybrat jméno">Vyber jméno ▾</button></div>
+  <a class="hb" id="bstat" href="#prehledy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Přehledy</span></a>
+  <button class="hb" id="bset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Nastavení</span><i class="dot" id="sdot"></i></button>
 </div></header>
-<div id="banner"></div>
 
 <style>
-.hero{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);padding-top:24px}
-@media(min-width:860px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center}}
-.hero h1{font-size:clamp(32px,5vw,48px);line-height:1.05}
-.cont{display:block;position:relative;border-radius:18px;overflow:hidden;text-decoration:none;color:#fff;background:var(--nav);aspect-ratio:4/3}
-.cont img{width:100%;height:100%;object-fit:cover;display:block;opacity:.9}
-.cont span{position:absolute;inset:auto 0 0 0;padding:18px 20px;background:linear-gradient(transparent,rgba(10,15,20,.85));font-size:22px;font-weight:700}
-.cont small{display:block;font-size:14px;font-weight:500;color:#c9d2db}
-.tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
-.tile{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.tile img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--line)}
-.tile div{padding:10px 14px}.tile b{display:block}
-.bars{display:grid;gap:8px}
-.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px}
-.bar i{display:block;height:14px;border-radius:7px;background:var(--acc)}
-.bar em{font-style:normal;text-align:end;font-weight:700}
-.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.empty{text-align:center;padding:40px 16px}
-</style>
-
-<style>
-.capbar{display:flex;align-items:center;gap:12px;padding:12px 0;flex-wrap:wrap}
-.capbar h1{font-size:24px}
-.stagewrap{display:flex;justify-content:center}
-.stage{position:relative;display:inline-block;border-radius:14px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:0 8px 30px rgba(0,0,0,.18);max-width:100%}
-.stage img{display:block;max-width:100%;max-height:calc(100dvh - 210px);pointer-events:none}
+#view{padding:10px 12px 0}
+.stagewrap{display:flex;justify-content:center;align-items:flex-start}
+.stage{position:relative;display:inline-block;border-radius:12px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:0 8px 30px rgba(0,0,0,.18);max-width:100%}
+.stage img{display:block;max-width:100%;max-height:calc(100dvh - var(--hh) - 48px);pointer-events:none}
 .stage svg{position:absolute;inset:0;width:100%;height:100%}
 .stage polygon{fill:var(--c,transparent);stroke:var(--c,transparent);fill-opacity:0;stroke-opacity:0;stroke-width:3;vector-effect:non-scaling-stroke}
 .stage.sz polygon{fill-opacity:.22;stroke-opacity:1}
 .stage polygon.fl{fill-opacity:.45!important}
+.ovl{position:absolute;display:flex;gap:6px;z-index:2}
+.ovl.tl{top:10px;left:10px}.ovl.tr{top:10px;right:10px}
+.pill{background:rgba(15,21,27,.72);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;backdrop-filter:blur(4px);cursor:pointer;min-height:34px}
+.pill.on{background:var(--acc);color:var(--on)}
+.foot{font-size:12px;color:var(--mut);text-align:center;padding:6px 0 10px}
+.empty{text-align:center;padding:48px 16px;max-width:560px;margin:24px auto}
+</style>
+
+<style>
 .ed polygon{fill-opacity:.25;stroke-opacity:1;cursor:move}.ed polygon.sel{fill-opacity:.4;stroke-width:4}
 .ed circle{fill:#fff;stroke:#151d25;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
 .ed polyline{fill:none;stroke:#ffe600;stroke-width:3;vector-effect:non-scaling-stroke;stroke-dasharray:6 4}
 .ed text{font:600 20px "Hanken Grotesk",sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:4px;pointer-events:none}
-.edgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.ed img{max-height:calc(100dvh - var(--hh) - 170px)}
+.edgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);max-width:1600px;margin:0 auto}
 @media(min-width:960px){.edgrid{grid-template-columns:minmax(0,1fr) 340px}}
-.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tools .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.tools .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .zl{display:grid;gap:6px;margin:8px 0}
 .zl button{display:flex;gap:8px;align-items:center;text-align:start;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 10px;cursor:pointer}
 .zl button.on{border-color:var(--acc);background:var(--acc2)}
-.sw{width:14px;height:14px;border-radius:4px;flex:none}
+.sw{width:14px;height:14px;border-radius:4px;flex:none;display:inline-block}
 .f{display:grid;gap:4px;margin:10px 0}.f label{font-size:14px;color:var(--mut)}
 .cols{display:flex;gap:6px;flex-wrap:wrap}.cols button{width:32px;height:32px;border-radius:8px;border:2px solid transparent;cursor:pointer}.cols button.on{border-color:var(--ink)}
 </style>
 
 <style>
-table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--mut);font-weight:600}
+.wrap{max-width:1240px;margin:0 auto;padding:12px 4px 32px}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--mut);font-weight:600}
 .tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--acc2)}.tag.x{background:light-dark(#fde8e8,#3a1d1f);color:var(--bad)}
 .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .kpi b{display:block;font-size:34px;line-height:1.1}.kpi span{color:var(--mut);font-size:14px}
 .g2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@media(min-width:860px){.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--acc)}.bar em{font-style:normal;text-align:end;font-weight:700}.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cols24{display:flex;align-items:flex-end;gap:3px;height:140px}.cols24 div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
-.cols24 i{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}.cols24 i[style^="height:0%"]{opacity:.25}
+.cols24 i{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
 .heat circle{fill:#ff3b30;fill-opacity:.6;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.heat img{max-height:70dvh}
 </style>
 
 <style>
-.ov{position:fixed;inset:0;background:rgba(5,9,14,.65);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
-.ov.open{display:flex}
+.ov{position:fixed;inset:0;background:rgba(5,9,14,.65);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.ov.open{display:flex}#set{z-index:50}
 .dlg{background:var(--card);border-radius:18px;padding:24px;width:min(440px,100%);text-align:center;max-height:90dvh;overflow:auto}
 .dlg h3{font-size:22px;margin-bottom:6px}.dlg p{color:var(--mut);margin:0 0 18px}
 .dlg .row{justify-content:center}.dlg .row .btn{flex:1}
 .ring{position:relative;width:120px;height:120px;margin:4px auto 18px}.ring svg{transform:rotate(-90deg)}
 .ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
 .plist{display:grid;gap:8px;text-align:start}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none;max-width:90vw;text-align:center}
+.plist button{display:flex;align-items:center;gap:12px;text-align:start;min-height:52px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600}
+.plist button.on{border-color:var(--acc);background:var(--acc2)}
+.plist img{width:64px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.sheet{background:var(--card);border-radius:18px;width:min(980px,100%);height:min(88dvh,760px);display:grid;grid-template-columns:220px minmax(0,1fr);overflow:hidden}
+.snav{background:light-dark(#eef1f5,#121a22);padding:16px 10px;display:grid;align-content:start;gap:4px}
+.snav h2{font-size:20px;padding:4px 10px 12px}
+.snav button{text-align:start;border:0;background:none;border-radius:10px;min-height:46px;padding:0 12px;font-weight:600;cursor:pointer;color:var(--ink)}
+.snav button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sbody{overflow:auto;padding:20px 22px;position:relative}
+.sx{position:absolute;top:12px;right:12px}
+.sbody h3{font-size:22px;margin:0 50px 6px 0}
+.sec{border-top:1px solid var(--line);padding:14px 0}
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.li:first-child{border-top:0}
+.li img{width:72px;height:50px;object-fit:cover;border-radius:6px}
+@media(max-width:720px){.sheet{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:92dvh}.snav{display:flex;overflow-x:auto;padding:8px}.snav h2{display:none}.snav button{white-space:nowrap}.sbody{padding:16px}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;z-index:70;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
-.note{background:light-dark(#fff6dd,#33290f);border-bottom:1px solid light-dark(#f0dc9c,#5a4a1a);padding:10px 16px;text-align:center;font-size:15px}
 </style>
 
-<main class="wrap" id="view"><p class="mut" style="padding:40px 0">Načítám aplikaci…</p></main>
+<main id="view"><p class="mut" style="padding:40px 16px">Načítám aplikaci…</p></main>
+<div class="foot" id="foot"></div>
 
-<footer class="wrap mut" style="font-size:13px;padding-bottom:24px">Verze <span id="ver"></span></footer>
+<div class="ov" id="set"><div class="sheet" role="dialog" aria-label="Nastavení">
+  <nav class="snav" id="snav"><h2>Nastavení</h2>
+    <button data-sp="osoba">Osoba</button><button data-sp="projekt">Projekt</button><button data-sp="ukladani">Ukládání dat</button><button data-sp="vystupy">Výstupy</button></nav>
+  <div class="sbody"><button class="btn s sx" id="sclose" aria-label="Zavřít">✕</button><div id="spanel"></div></div>
+</div></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
 {
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -141,17 +155,18 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
+const VER='2.0 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
-const VER='1.3 · 12. 12. 2026';$('#ver').textContent=VER+' · '+(location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':location.hostname||'místní soubor');
-const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false};
-let B=null;
+const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
+let B=null,person=null;
 let dev=LS.get('fm.dev',null);if(!dev){dev='d'+rid();LS.set('fm.dev',dev)}
+new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#hdr').offsetHeight+'px')).observe($('#hdr'));
 
-/* ---------- úložiště: sdílená databáze, nebo jen toto zařízení ---------- */
+/* ---------- úložiště ---------- */
 function localBackend(){
   const K='fm.local';let st=LS.get(K,{scenes:{},people:{},settings:{},rec:{}});const subs=[];
-  if(!st.seeded&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){st.seeded=1;st.scenes['demo-auta']={"name": "Auta na nábřeží", "img": "demo/auta.jpg", "w": 2000, "h": 1500, "confirm": false, "delay": 5, "outside": "ignore", "active": true, "order": 0, "ver": 1, "zones": [{"id": "zfantomas", "name": "Fantomas", "code": "F", "cat": "Citroën", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Medour", "code": "M", "cat": "Mercedes", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]};st.people.michael={name:'Michael',active:true};LS.set(K,st)}
-  if(st.seeded===1){st.seeded=2;const d=st.scenes['demo-auta'];if(d&&d.confirm===true)d.confirm=false;LS.set(K,st)}
+  if(!st.seeded&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){st.seeded=3;st.scenes['demo-auta']={"name": "Auta na nábřeží", "img": "demo/auta.jpg", "w": 2000, "h": 1500, "active": true, "order": 0, "ver": 1, "codes": [{"id": "cF", "name": "Fantomas", "code": "F", "color": "#e5484d"}, {"id": "cM", "name": "Medour", "code": "M", "color": "#3fb6a8"}], "zones": [{"id": "zfantomas", "name": "Citroën", "out": "cF", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Mercedes", "out": "cM", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]};st.people.michael={name:'Michael',active:true};LS.set(K,st)}
+  if(st.seeded&&st.seeded<3){st.seeded=3;const d=st.scenes['demo-auta'];if(d){Object.assign(d,{"codes": [{"id": "cF", "name": "Fantomas", "code": "F", "color": "#e5484d"}, {"id": "cM", "name": "Medour", "code": "M", "color": "#3fb6a8"}], "zones": [{"id": "zfantomas", "name": "Citroën", "out": "cF", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Mercedes", "out": "cM", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]})}LS.set(K,st)}
   const save=()=>{LS.set(K,st);subs.forEach(f=>f())};
   const arr=c=>Object.entries(st[c]||{}).map(([id,d])=>({id,...d}));
   return{
@@ -165,7 +180,7 @@ function localBackend(){
 }
 function dbBackend(db){
   const map=s=>s.docs.map(d=>({id:d.id,...d.data()}));
-  const fail=e=>banner('Spojení s databází se přerušilo ('+esc(e&&e.code||'?')+'). Záznamy se ukládají v zařízení a odešlou se později.');
+  const fail=e=>{S.err=true;syncUi();toast('Spojení s databází se přerušilo. Záznamy počkají v zařízení.')};
   return{
     sub(c,cb){db.collection(c).onSnapshot(s=>cb(map(s)),fail)},
     subDoc(p,cb){db.doc(p).onSnapshot(s=>cb(s.exists?{...s.data()}:{}),fail)},
@@ -175,173 +190,145 @@ function dbBackend(db){
     async mine(date){return map(await db.collection('rec').where('device','==',dev).where('date','==',date).get())}
   };
 }
-function banner(h){$('#banner').innerHTML=h?`<div class="note">${h}</div>`:''}
 
-/* ---------- záznamy: jeden dokument na zařízení a den, fronta pro offline ---------- */
+/* ---------- záznamy: dokument na zařízení a den + fronta offline ---------- */
 let mine=null,chain=Promise.resolve();
-async function loadMine(){
-  const d=today();let docs;try{docs=await B.mine(d)}catch(e){return false}
-  const top=docs.sort((a,b)=>(b.n||0)-(a.n||0))[0];
-  mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]};return true;
-}
+async function loadMine(){const d=today();let docs;try{docs=await B.mine(d)}catch(e){return false}
+  const top=docs.sort((a,b)=>(b.n||0)-(a.n||0))[0];mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]};return true}
 async function flush(){
-  if(!S.canWrite)return;
+  if(!S.canWrite||!B)return;
   if(!mine||mine.date!==today()){if(!await loadMine()){syncUi();return}}
   const q=LS.get('fm.queue',[]);if(!q.length){syncUi();return}
   let items=mine.items.concat(q),id=mine.id,n=mine.n;
   if(items.length>900){n++;id=`${mine.date}_${dev}_${n}`;items=q.slice()}
-  try{await B.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items};
-    LS.set('fm.queue',LS.get('fm.queue',[]).slice(q.length));S.err=false}
-  catch(e){S.err=true;if(e&&e.code==='invalid_argument'){S.canWrite=false;banner('Nemáš oprávnění ukládat záznamy. Požádej vlastníka o úroveň Contributor.')}
-    if(e&&e.code==='quota_exceeded')banner('Databáze je plná. Exportuj a smaž staré záznamy.')}
+  try{await B.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items};LS.set('fm.queue',LS.get('fm.queue',[]).slice(q.length));S.err=false}
+  catch(e){S.err=true;if(e&&e.code==='invalid_argument'){S.canWrite=false;toast('Nemáš oprávnění ukládat záznamy.')}if(e&&e.code==='quota_exceeded')toast('Databáze je plná – exportuj a smaž staré záznamy.')}
   syncUi();
 }
 const queueFlush=()=>{chain=chain.then(flush,flush)};
 function addRecord(it){const q=LS.get('fm.queue',[]);q.push(it);LS.set('fm.queue',q);syncUi();queueFlush()}
+const qlen=()=>LS.get('fm.queue',[]).length;
 function syncUi(){
-  const q=LS.get('fm.queue',[]).length;
-  $('#sync').textContent=S.mode==='local'?'Jen toto zařízení':q?`${q} čeká na odeslání`:'Online';
-  $('#cdot').className='dot'+(S.err?' e':q||S.mode==='local'?' w':'');
+  const q=qlen();$('#sdot').className='dot'+(S.err?' show e':q?' show':'');
+  $('#foot').textContent=`Verze ${VER} · ${HOST} · ${S.mode==='db'?'sdílená databáze':S.mode==='local'?'data jen v tomto zařízení':'načítám'}${q?` · ${q} čeká na odeslání`:''}`;
 }
-addEventListener('online',queueFlush);setInterval(()=>{if(LS.get('fm.queue',[]).length)queueFlush()},60000);
+addEventListener('online',queueFlush);setInterval(()=>{if(qlen())queueFlush()},60000);
 
-/* ---------- odvozená data ---------- */
-const scene=id=>S.scenes.find(s=>s.id===id);
-const activeScenes=()=>S.scenes.filter(s=>s.active!==false).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(b.name));
+/* ---------- projekty, číselník, zóny ---------- */
+function norm(p){ // starší projekty bez číselníku: číselník vznikne z názvů zón
+  if(Array.isArray(p.codes))return p;
+  const codes=[],zones=(p.zones||[]).map(z=>{let c=codes.find(c=>c.name===z.name);if(!c){c={id:'c'+(z.id||rid()),name:z.name,code:z.code||'',color:z.color||COLORS[codes.length%8]};codes.push(c)}return{...z,out:c.id}});
+  return{...p,codes,zones};
+}
+const proj=id=>{const p=S.scenes.find(s=>s.id===id);return p?norm(p):null};
+const projects=()=>S.scenes.filter(s=>s.active!==false).map(norm).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(b.name,'cs'));
+const cur=()=>proj(LS.get('fm.last',''))||projects()[0]||null;
+const outOf=(p,z)=>(p.codes||[]).find(c=>c.id===z.out);
+const zcol=(p,z)=>outOf(p,z)?.color||z.color||COLORS[0];
+const strip=p=>{const{id,...d}=p;return JSON.parse(JSON.stringify(d))};
+async function saveProj(p){try{await B.put('scenes',p.id,{...strip(p),ver:(p.ver||0)+1,updated:nowIso()});return true}catch(e){toast(e&&e.code==='invalid_argument'?'Chybí oprávnění Editor.':'Uložení se nepodařilo.');return false}}
 const people=()=>S.people.filter(p=>p.active!==false).sort((a,b)=>String(a.name).localeCompare(b.name,'cs'));
-const me=()=>S.people.find(p=>p.id===LS.get('fm.person',''));
-function items(){
-  const out=[];for(const d of S.recs)for(const i of (d.items||[]))out.push({...i,dev:d.device});
-  const seen=new Set(out.map(i=>i.id));for(const i of LS.get('fm.queue',[]))if(!seen.has(i.id))out.push({...i,dev,pending:true});
-  return out.sort((a,b)=>a.t<b.t?1:-1);
-}
+const cfg=()=>({delay:5,confirm:false,outside:'ignore',...S.settings});
+
+/* ---------- data záznamů ---------- */
+function items(){const out=[];for(const d of S.recs)for(const i of (d.items||[]))out.push({...i,dev:d.device});
+  const seen=new Set(out.map(i=>i.id));for(const i of LS.get('fm.queue',[]))if(!seen.has(i.id))out.push({...i,dev,pending:true});return out.sort((a,b)=>a.t<b.t?1:-1)}
 const count=(arr,f)=>{const m=new Map();for(const x of arr){const k=f(x);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
-const bars=(rows,color)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([k,v,c])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%;background:${esc(c||color||'var(--acc)')}"></i><em>${v}</em></div>`).join('')}</div>`:'<p class="mut">Zatím nic.</p>'};
-const zcolor=(sid,zid)=>{const z=(scene(sid)?.zones||[]).find(z=>z.id===zid);return z?.color};
+const bars=rows=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([k,v,c])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%;background:${esc(c||'var(--acc)')}"></i><em>${v}</em></div>`).join('')}</div>`:'<p class="mut">Zatím nic.</p>'};
+const F=LS.get('fm.f2',{per:'7',sc:'',pe:'',st:''});
+function filtered(){const from=F.per==='0'?today():daysAgo(+F.per-1);return items().filter(i=>i.t.slice(0,10)>=from&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)&&(!F.st||(F.st==='ok'?i.st==='ok':i.st!=='ok')))}
+function filterBar(withSt,pref){
+  const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
+  return `<div class="row" style="margin:12px 0">
+  <select data-f="per" style="width:auto">${o('0','Dnes',F.per)}${o('7','7 dní',F.per)}${o('30','30 dní',F.per)}${o('90','90 dní',F.per)}</select>
+  <select data-f="sc" style="width:auto">${o('','Všechny projekty',F.sc)}${S.scenes.map(s=>o(s.id,s.name,F.sc)).join('')}</select>
+  <select data-f="pe" style="width:auto">${o('','Všechny osoby',F.pe)}${S.people.map(p=>o(p.id,p.name,F.pe)).join('')}</select>
+  ${withSt?`<select data-f="st" style="width:auto">${o('','Všechny stavy',F.st)}${o('ok','Uloženo',F.st)}${o('x','Zrušeno',F.st)}</select>`:''}</div>`;
+}
+function bindFilters(root,again){for(const el of root.querySelectorAll('[data-f]'))el.onchange=()=>{F[el.dataset.f]=el.value;LS.set('fm.f2',F);again()}}
+const stl={ok:'Uloženo',zrus:'Zrušeno',ne:'Odmítnuto'};
 
-/* ---------- směrování ---------- */
-function route(){const h=location.hash.slice(1)||'domov';return h}
-function go(h){if(location.hash.slice(1)===h)render(true);else location.hash=h}
-addEventListener('hashchange',()=>render(true));
-function render(force){
-  const r=route(),v=$('#view');
-  for(const a of document.querySelectorAll('#nav a'))a.classList.toggle('on',r===a.getAttribute('href').slice(1)||(a.getAttribute('href')==='#domov'&&r.startsWith('s-')));
-  const p=me();$('#cname').textContent=p?p.name:'Vyber osobu';
-  if(!force&&(r.startsWith('editor-')||(v.contains(document.activeElement)&&document.activeElement.matches('input:not([type=checkbox]),select'))))return;
-  if(r.startsWith('editor-'))return viewEditor(r.slice(7));
-  if(r.startsWith('s-'))return viewCapture(r.slice(2),force);
-  ({zaznamy:viewRecords,prehledy:viewStats,nastaveni:viewSettings}[r]||viewHome)();
-}
-
-/* ---------- titulní stránka ---------- */
-function viewHome(){
-  const sc=activeScenes(),st=S.settings,last=scene(LS.get('fm.last',''))||sc[0],all=items(),td=all.filter(i=>i.t.startsWith(today())&&i.st==='ok');
-  const mineToday=S.admin?td:td.filter(i=>i.p===LS.get('fm.person',''));
-  const cnt=sid=>td.filter(i=>i.s===sid).length;
-  $('#view').innerHTML=`
-  <section class="hero">
-    <div><h1>${esc(st.title||'Fantomas a Medour')}</h1>
-      <p class="mut" style="font-size:18px;margin:12px 0 18px">${esc(st.welcome||'Vyber scénu a ťukni do zóny. Záznam se uloží s tvým jménem a časem.')}</p>
-      <div class="row">${last?`<a class="btn p" style="display:inline-flex;align-items:center;text-decoration:none" href="#s-${esc(last.id)}">Pokračovat: ${esc(last.name)}</a>`:''}
-      ${S.admin?'<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="#nastaveni">Nová scéna</a>':''}</div></div>
-    ${last?`<a class="cont" href="#s-${esc(last.id)}"><img src="${esc(last.img)}" alt=""><span>${esc(last.name)}<small>${cnt(last.id)} záznamů dnes · ${(last.zones||[]).length} zón</small></span></a>`
-      :`<div class="card empty"><h3>Zatím žádná scéna</h3><p class="mut">${S.loaded?(S.admin?'Nahraj obrázek nebo výkres v Nastavení a nakresli do něj zóny.':'Správce zatím žádnou scénu nepřipravil.'):'Načítám data…'}</p></div>`}
-  </section>
-  ${sc.length>1?`<h2>Scény</h2><div class="tiles">${sc.map(s=>`<a class="tile" href="#s-${esc(s.id)}"><img src="${esc(s.img)}" alt="" loading="lazy"><div><b>${esc(s.name)}</b><span class="mut">${cnt(s.id)} dnes</span></div></a>`).join('')}</div>`:''}
-  ${st.summary!==false?`<h2>Dnes ${S.admin?'celkem':'— moje záznamy'}: ${mineToday.length}</h2><div class="card">${bars(count(mineToday,i=>i.zn).map(([k,v])=>{const i=mineToday.find(x=>x.zn===k);return[k,v,zcolor(i.s,i.z)]}))}</div>`:''}`;
-}
-
-/* ---------- sběr dat ---------- */
-let pend=null,timer=null;
-function zonesSvg(s,cls=''){
-  const W=1000,H=1000*(s.h||750)/(s.w||1000);
-  const zs=[...(s.zones||[])].sort((a,b)=>(a.prio||0)-(b.prio||0));
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${zs.map(z=>`<polygon data-z="${esc(z.id)}" class="${cls}" points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(z.color||COLORS[0])}"></polygon>`).join('')}</svg>`;
-}
-function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
-function hit(s,x,y){return[...(s.zones||[])].sort((a,b)=>(b.prio||0)-(a.prio||0)).find(z=>inPoly(x,y,z.pts))}
-function viewCapture(id,force){
-  const s=scene(id),v=$('#view');
-  if(!s){v.innerHTML=`<div class="card empty" style="margin-top:24px"><h3>${S.loaded?'Scéna nenalezena':'Načítám…'}</h3><p><a href="#domov">Zpět na titulní stránku</a></p></div>`;return}
-  if(!force&&v.dataset.cap===id){capStats(s);return}
-  LS.set('fm.last',id);v.dataset.cap=id;
-  v.innerHTML=`<div class="capbar"><a class="btn s" href="#domov" style="display:inline-flex;align-items:center;text-decoration:none">← Zpět</a><h1 class="grow">${esc(s.name)}</h1>
-    <label class="row" style="gap:6px"><input type="checkbox" id="szt" ${LS.get('fm.sz',false)?'checked':''}> Ukázat zóny</label></div>
-    <div class="stagewrap"><div class="stage ${LS.get('fm.sz',false)?'sz':''}" id="stage"><img src="${esc(s.img)}" alt="${esc(s.name)}">${zonesSvg(s)}</div></div>
-    <div id="capst" style="margin-top:16px"></div>`;
-  $('#szt').onchange=e=>{LS.set('fm.sz',e.target.checked);$('#stage').classList.toggle('sz',e.target.checked)};
-  $('#stage').onclick=e=>{
-    const r=$('#stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-    const z=hit(s,x,y);
-    if(!z&&s.outside!=='record'){toast('Tady není žádná zóna.');return}
-    if(z){const el=$(`#stage polygon[data-z="${CSS.escape(z.id)}"]`);el?.classList.add('fl');setTimeout(()=>el?.classList.remove('fl'),300)}
-    const p=me();if(!p){pickPerson(()=>{});return}
-    pend={id:rid(),t:'',p:p.id,pn:p.name,s:s.id,sn:s.name,z:z?z.id:null,zn:z?z.name:'Mimo zónu',zc:z?.code||'',c:z?.cat||'',x:+x.toFixed(4),y:+y.toFixed(4),v:s.ver||1};
-    if(s.confirm===true)ask(s);else countdown(s);
-  };
-  capStats(s);
-}
-function capStats(s){
-  const el=$('#capst');if(!el)return;
-  const td=items().filter(i=>i.s===s.id&&i.t.startsWith(today())&&i.st==='ok');
-  const mineL=td.filter(i=>i.dev===dev).slice(0,5);
-  el.innerHTML=`<div class="g2"><div class="card"><h3 style="margin-bottom:10px">Dnes v této scéně: ${td.length}</h3>${bars(count(td,i=>i.zn).map(([k,v])=>[k,v,zcolor(s.id,td.find(i=>i.zn===k).z)]))}</div>
-  <div class="card"><h3 style="margin-bottom:10px">Poslední z tohoto zařízení</h3>${mineL.length?mineL.map(i=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(i.zn)} · ${esc(i.pn)}</span><span class="mut">${esc(i.t.slice(11,19))}${i.pending?' ⏳':''}</span></div>`).join(''):'<p class="mut">Zatím nic.</p>'}</div></div>`;
+/* ---------- lišta: projekt a jméno ---------- */
+function headerUi(){
+  const p=cur();$('#bproj').textContent=(p?p.name:'Vyber projekt')+' ▾';
+  $('#bname').textContent=(person?person.name:'Vyber jméno')+' ▾';$('#bname').classList.toggle('none',!person);
+  const r=route();$('#bstat').classList.toggle('on',r==='prehledy');
 }
 function modal(h){$('#dlg').innerHTML=h;$('#ov').classList.add('open')}
-function close(){$('#ov').classList.remove('open')}
-function ask(s){
-  modal(`<h3>Chcete uložit ${esc(pend.zn)}?</h3><p>${esc(pend.pn)} · ${esc(s.name)}</p><div class="row"><button class="btn" id="no">Ne</button><button class="btn p" id="yes">Ano</button></div>`);
-  $('#yes').focus();
-  $('#no').onclick=()=>{done('ne');close()};$('#yes').onclick=()=>countdown(s);
+function closeM(){$('#ov').classList.remove('open')}
+let timer=null;
+$('#ov').onclick=e=>{if(e.target.id==='ov'&&!timer)closeM()};
+function pickProject(){
+  const ps=projects(),c=cur();
+  modal(`<h3>Projekt</h3><p>Vyber, na čem budeš pracovat.</p>${ps.length?`<div class="plist">${ps.map(p=>`<button data-pp="${esc(p.id)}" class="${c&&c.id===p.id?'on':''}"><img src="${esc(p.img)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>`:`<p>${S.admin?'Zatím žádný projekt. Založ ho v Nastavení → Projekt.':'Správce zatím žádný projekt nepřipravil.'}</p>`}
+  <div class="row" style="margin-top:14px"><button class="btn" id="mc">Zavřít</button></div>`);
+  for(const b of $$('[data-pp]'))b.onclick=()=>{LS.set('fm.last',b.dataset.pp);closeM();if(route()!=='projekt')location.hash='projekt';else render(true)};
+  $('#mc').onclick=closeM;
 }
-function countdown(s){
-  const tot=Math.max(0,+(s.delay??5));if(!tot){close();done('ok');return}
-  const end=Date.now()+tot*1000,C=326.7;
-  modal(`<h3>Ukládám ${esc(pend.zn)}</h3><p>Ještě můžeš zrušit.</p><div class="ring"><svg width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="var(--acc)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}"/></svg><b id="num">${tot}</b></div><div class="row"><button class="btn d" id="cx" style="font-size:18px">Zrušit</button></div>`);
-  $('#cx').focus();
-  $('#cx').onclick=()=>{clearInterval(timer);timer=null;close();done('zrus');toast('Zrušeno.')};
-  const tick=()=>{const l=Math.max(0,end-Date.now());$('#num').textContent=Math.ceil(l/1000);$('#arc').setAttribute('stroke-dashoffset',C*(1-l/(tot*1000)));if(l<=0){clearInterval(timer);timer=null;close();done('ok')}};
-  clearInterval(timer);tick();timer=setInterval(tick,100);
-}
-function done(st){if(!pend)return;const it={...pend,t:nowIso(),st};pend=null;addRecord(it);if(st==='ok')toast(`Uloženo: ${it.zn}`);const s=scene(it.s);if(s)capStats(s)}
 function pickPerson(after){
   const ps=people();
-  modal(`<h3>Kdo zaznamenává?</h3><p>Volba se zapamatuje v tomto zařízení.</p>
-  ${ps.length?`<div class="plist">${ps.map(p=>`<button class="btn" data-p="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:`<p>${S.admin?'Nejdřív přidej osoby v Nastavení.':'Správce zatím nepřidal žádné osoby.'}</p>`}
-  <div class="row" style="margin-top:14px">${!ps.length&&S.admin?'<a class="btn p" href="#nastaveni" id="tos" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Do Nastavení</a>':''}<button class="btn" id="pc">Zavřít</button></div>`);
-  for(const b of document.querySelectorAll('[data-p]'))b.onclick=()=>{LS.set('fm.person',b.dataset.p);close();render();toast('Zaznamenává: '+(me()?.name||''));after&&after()};
-  $('#pc').onclick=close;$('#tos')&&($('#tos').onclick=close);
+  modal(`<h3>Kdo zaznamenává?</h3><p>Jméno se nepamatuje – po spuštění aplikace ho vybereš znovu.</p>${ps.length?`<div class="plist">${ps.map(p=>`<button data-pe="${esc(p.id)}" class="${person&&person.id===p.id?'on':''}">${esc(p.name)}</button>`).join('')}</div>`:`<p>${S.admin?'Nejdřív přidej osoby v Nastavení → Osoba.':'Správce zatím nepřidal žádné osoby.'}</p>`}
+  <div class="row" style="margin-top:14px"><button class="btn" id="mc">Zavřít</button></div>`);
+  for(const b of $$('[data-pe]'))b.onclick=()=>{person=S.people.find(p=>p.id===b.dataset.pe)||null;closeM();headerUi();after&&after()};
+  $('#mc').onclick=closeM;
 }
-$('#chip').onclick=()=>pickPerson();
-$('#ov').onclick=e=>{if(e.target.id==='ov'&&!timer)close()};
+$('#bproj').onclick=pickProject;$('#bname').onclick=()=>pickPerson();
 
-/* ---------- filtry, záznamy a export ---------- */
-const F=LS.get('fm.f',{per:'7',sc:'',pe:'',st:''});
-function filtered(){const from=F.per==='0'?today():daysAgo(+F.per-1);return items().filter(i=>i.t.slice(0,10)>=from&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)&&(!F.st||(F.st==='ok'?i.st==='ok':i.st!=='ok')))}
-function filterBar(withSt){
-  const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
-  return `<div class="row" style="margin:16px 0">
-  <select id="fper" style="width:auto">${o('0','Dnes',F.per)}${o('7','7 dní',F.per)}${o('30','30 dní',F.per)}${o('90','90 dní',F.per)}</select>
-  <select id="fsc" style="width:auto">${o('','Všechny scény',F.sc)}${S.scenes.map(s=>o(s.id,s.name,F.sc)).join('')}</select>
-  <select id="fpe" style="width:auto">${o('','Všechny osoby',F.pe)}${S.people.map(p=>o(p.id,p.name,F.pe)).join('')}</select>
-  ${withSt?`<select id="fst" style="width:auto">${o('','Všechny stavy',F.st)}${o('ok','Uloženo',F.st)}${o('x','Zrušeno',F.st)}</select>`:''}</div>`;
+/* ---------- směrování ---------- */
+const route=()=>location.hash.slice(1)||'projekt';
+addEventListener('hashchange',()=>render(true));
+function render(force){
+  headerUi();syncUi();const r=route(),v=$('#view');
+  if(r.startsWith('editor-')){if(force||!E)viewEditor(r.slice(7));return}
+  if(r==='prehledy'){if(force||!v.contains(document.activeElement))viewStats();return}
+  viewCapture(force);
+  if($('#set').classList.contains('open')&&!$('#spanel').contains(document.activeElement)&&!setState.edit)renderPanel();
 }
-function bindFilters(){for(const[k,id]of[['per','fper'],['sc','fsc'],['pe','fpe'],['st','fst']]){const el=$('#'+id);if(el)el.onchange=()=>{F[k]=el.value;LS.set('fm.f',F);el.blur();render(true)}}}
-const stl={ok:'Uloženo',zrus:'Zrušeno odpočtem',ne:'Odmítnuto'};
-function viewRecords(){
-  const rows=filtered(),show=rows.slice(0,300);
-  $('#view').innerHTML=`<h2 style="margin-top:24px">Záznamy</h2>${filterBar(true)}
-  <div class="row" style="margin-bottom:12px"><span class="grow mut">${rows.length} záznamů${rows.length>300?' (zobrazeno posledních 300)':''}</span>
-  <button class="btn s" id="csv">Stáhnout CSV</button><button class="btn s" id="cp">Kopírovat</button></div>
-  <div class="card scroll"><table class="stack"><thead><tr><th>Čas</th><th>Osoba</th><th>Scéna</th><th>Zóna</th><th>Stav</th></tr></thead><tbody>
-  ${show.map(i=>`<tr><td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>'}
-  </tbody></table></div>`;
-  bindFilters();
-  const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;scena;zona;kod;kategorie;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.c),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
-  $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné, použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()});}catch(e){toast('Stažení se nepodařilo.')}};
-  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
+
+/* ---------- úvodní strana: obrázek přes celou plochu ---------- */
+let pend=null,showZ=LS.get('fm.sz',false);
+function zonesSvg(p){const W=1000,H=1000*(p.h||750)/(p.w||1000);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${[...(p.zones||[])].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))}"></polygon>`).join('')}</svg>`}
+function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+const hit=(p,x,y)=>[...(p.zones||[])].sort((a,b)=>(b.prio||0)-(a.prio||0)).find(z=>inPoly(x,y,z.pts));
+function viewCapture(force){
+  const p=cur(),v=$('#view');
+  if(!p){v.dataset.cap='';v.innerHTML=`<div class="card empty"><h3>${S.loaded?'Zatím žádný projekt':'Načítám…'}</h3>${S.loaded?`<p class="mut">${S.admin?'Otevři Nastavení → Projekt, nahraj obrázek nebo výkres a nakresli zóny.':'Správce zatím žádný projekt nepřipravil.'}</p>${S.admin?'<button class="btn p" id="go-set">Otevřít Nastavení</button>':''}`:''}</div>`;$('#go-set')&&($('#go-set').onclick=()=>openSet('projekt'));return}
+  const key=p.id+':'+(p.ver||0);
+  if(!force&&v.dataset.cap===key){capCount(p);return}
+  v.dataset.cap=key;LS.set('fm.last',p.id);
+  v.innerHTML=`<div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(p.img)}" alt="${esc(p.name)}">${zonesSvg(p)}
+    <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div>`;
+  $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
+  $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
+  $('#stage').onclick=e=>{
+    if(e.target.closest('.ovl'))return;
+    const r=$('#stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    tap(p,x,y);
+  };
+  capCount(p);
 }
+function capCount(p){const n=items().filter(i=>i.s===p.id&&i.st==='ok'&&i.t.startsWith(today())).length;const el=$('#cnt');if(el)el.textContent=`Dnes ${n}`}
+function tap(p,x,y){
+  const z=hit(p,x,y),c=cfg();
+  if(!z&&c.outside!=='record'){toast('Tady není žádná zóna.');return}
+  if(z){const el=$(`#stage polygon[data-z="${CSS.escape(z.id)}"]`);el?.classList.add('fl');setTimeout(()=>el?.classList.remove('fl'),300)}
+  if(!person){pickPerson(()=>tap(p,x,y));return}
+  const o=z?outOf(p,z):null;
+  pend={id:rid(),t:'',p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x:+x.toFixed(4),y:+y.toFixed(4),v:p.ver||1,col:o?.color||''};
+  if(c.confirm===true)ask();else countdown();
+}
+function ask(){modal(`<h3>Chcete uložit ${esc(pend.zn)}?</h3><p>${esc(pend.pn)} · ${esc(pend.sn)}</p><div class="row"><button class="btn" id="no">Ne</button><button class="btn p" id="yes">Ano</button></div>`);
+  $('#yes').focus();$('#no').onclick=()=>{done('ne');closeM()};$('#yes').onclick=countdown}
+function countdown(){
+  const tot=Math.max(0,+(cfg().delay??5));if(!tot){closeM();done('ok');return}
+  const end=Date.now()+tot*1000,C=326.7;
+  modal(`<h3>Ukládám ${esc(pend.zn)}</h3><p>${esc(pend.pn)} · ještě můžeš zrušit</p><div class="ring"><svg width="120" height="120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="${esc(pend.col||'var(--acc)')}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}"/></svg><b id="num">${tot}</b></div><div class="row"><button class="btn d" id="cx" style="font-size:18px">Zrušit</button></div>`);
+  $('#cx').focus();$('#cx').onclick=()=>{clearInterval(timer);timer=null;closeM();done('zrus');toast('Zrušeno.')};
+  const tick=()=>{const l=Math.max(0,end-Date.now());$('#num').textContent=Math.ceil(l/1000);$('#arc').setAttribute('stroke-dashoffset',C*(1-l/(tot*1000)));if(l<=0){clearInterval(timer);timer=null;closeM();done('ok')}};
+  clearInterval(timer);tick();timer=setInterval(tick,100);
+}
+function done(st){if(!pend)return;const{col,...it}=pend;it.t=nowIso();it.st=st;pend=null;addRecord(it);if(st==='ok')toast(`Uloženo: ${it.zn}`);const p=cur();if(p)capCount(p)}
 
 /* ---------- přehledy ---------- */
 function viewStats(){
@@ -349,114 +336,184 @@ function viewStats(){
   const byHour=Array.from({length:24},(_,h)=>ok.filter(i=>+i.t.slice(11,13)===h).length),mh=Math.max(1,...byHour);
   const dl=[];for(let k=Math.min(days,30)-1;k>=0;k--)dl.push(daysAgo(k));
   const byDay=dl.map(d=>ok.filter(i=>i.t.startsWith(d)).length),md=Math.max(1,...byDay);
-  const hs=F.sc?scene(F.sc):null;
-  $('#view').innerHTML=`<h2 style="margin-top:24px">Přehledy</h2>${filterBar(false)}
+  const hs=F.sc?proj(F.sc):null;
+  const colOf=i=>{const p=proj(i.s);const z=p?.zones?.find(z=>z.id===i.z);return p&&z?zcol(p,z):''};
+  $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Přehledy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>${filterBar(false)}
   <div class="kpis"><div class="card kpi"><b>${ok.length}</b><span>uložených záznamů</span></div>
   <div class="card kpi"><b>${all.length?Math.round(x/all.length*100):0} %</b><span>zrušeno nebo odmítnuto (${x})</span></div>
   <div class="card kpi"><b>${new Set(ok.map(i=>i.p)).size}</b><span>aktivních osob</span></div>
   <div class="card kpi"><b>${(ok.length/days).toFixed(days>1?1:0)}</b><span>průměrně za den</span></div></div>
   <div class="g2" style="margin-top:14px">
-   <div class="card"><h3 style="margin-bottom:12px">Podle zóny</h3>${bars(count(ok,i=>i.sn+' · '+i.zn).map(([k,v])=>{const i=ok.find(o=>o.sn+' · '+o.zn===k);return[F.sc?i.zn:k,v,zcolor(i.s,i.z)]}))}</div>
+   <div class="card"><h3 style="margin-bottom:12px">Podle výstupu</h3>${bars(count(ok,i=>(F.sc?'':i.sn+' · ')+i.zn).map(([k,v])=>{const i=ok.find(o=>(F.sc?'':o.sn+' · ')+o.zn===k);return[k,v,colOf(i)]}))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle osoby</h3>${bars(count(ok,i=>i.pn))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle hodiny dne</h3><div class="cols24">${byHour.map((v,h)=>`<div title="${h}:00 – ${v}"><i style="height:${v/mh*100}%"></i>${h%3?'':h}</div>`).join('')}</div></div>
    <div class="card"><h3 style="margin-bottom:12px">Po dnech</h3><div class="cols24">${byDay.map((v,k)=>`<div title="${dl[k]} – ${v}"><i style="height:${v/md*100}%"></i>${dl.length<=10||k%5===0?+dl[k].slice(8):''}</div>`).join('')}</div></div>
   </div>
-  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:12px">Tepelná mapa kliknutí</h3>
-  ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(hs.img)}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jednu scénu a uvidíš, kam lidé ťukají.</p>'}</div>`;
-  bindFilters();
+  <div class="card" style="margin-top:14px"><h3 style="margin-bottom:12px">Tepelná mapa ťuknutí</h3>
+  ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(hs.img)}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jeden projekt a uvidíš, kam lidé ťukají.</p>'}</div></div>`;
+  bindFilters($('#view'),viewStats);
 }
-function heat(s,arr){const W=1000,H=1000*(s.h||750)/(s.w||1000);return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${(s.zones||[]).map(z=>`<polygon points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="fill:none;stroke:${esc(z.color)};stroke-opacity:.8"></polygon>`).join('')}${arr.slice(0,3000).map(i=>`<circle cx="${i.x*W}" cy="${i.y*H}" r="13" style="${i.st==='ok'?'':'fill:#888'}"></circle>`).join('')}</svg>`}
+function heat(p,arr){const W=1000,H=1000*(p.h||750)/(p.w||1000);return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${(p.zones||[]).map(z=>`<polygon points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))};fill:none"></polygon>`).join('')}${arr.slice(0,3000).map(i=>`<circle cx="${i.x*W}" cy="${i.y*H}" r="13" style="${i.st==='ok'?'':'fill:#888'}"></circle>`).join('')}</svg>`}
 
-/* ---------- nastavení ---------- */
-function viewSettings(){
-  const st=S.settings,ps=[...S.people].sort((a,b)=>String(a.name).localeCompare(b.name,'cs')),sc=[...S.scenes].sort((a,b)=>(a.order??0)-(b.order??0));
-  const dev_=`<div class="card"><h3>Toto zařízení</h3><p>Zaznamenává: <b>${esc(me()?.name||'nikdo')}</b> <button class="btn s" id="pp">Změnit</button></p>
-    <p class="mut">Úložiště: ${S.mode==='db'?'sdílená databáze (vidí ji všichni s přístupem k aplikaci)':'jen toto zařízení – data nikam neodcházejí'} · ID zařízení ${esc(dev)} · neodeslané: ${LS.get('fm.queue',[]).length}</p></div>`;
-  if(!S.admin){$('#view').innerHTML=`<h2 style="margin-top:24px">Nastavení</h2>${dev_}<p class="mut" style="margin-top:14px">Scény, zóny a osoby nastavuje správce (úroveň Editor).</p>`;$('#pp').onclick=()=>pickPerson();return}
-  $('#view').innerHTML=`<h2 style="margin-top:24px">Nastavení</h2>
-  <div class="g2">
-  <div class="card"><h3>Scény</h3><p class="mut">Obrázek, fotka nebo výkres (JPG, PNG, WebP, SVG). PDF výkres nejdřív ulož jako obrázek.</p>
-    <div style="display:grid;gap:8px">${sc.map((s,k)=>`<div class="row" style="border-top:1px solid var(--line);padding-top:8px"><img src="${esc(s.img)}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:6px"><span class="grow"><b>${esc(s.name)}</b><br><span class="mut">${(s.zones||[]).length} zón${s.active===false?' · skrytá':''}</span></span>
-      <button class="btn s" data-up="${k}" ${k?'':'disabled'} aria-label="Výš">↑</button><a class="btn s" href="#editor-${esc(s.id)}" style="display:inline-flex;align-items:center;text-decoration:none">Upravit</a></div>`).join('')||'<p class="mut">Zatím žádná.</p>'}</div>
-    <label class="btn p" style="display:inline-flex;align-items:center;margin-top:12px;cursor:pointer">+ Nová scéna<input type="file" id="nf" accept="image/*" hidden></label></div>
-  <div class="card"><h3>Osoby</h3><p class="mut">Kdo může zaznamenávat. Každé zařízení si vybere, kdo právě pracuje.</p>
-    <div style="display:grid;gap:8px">${ps.map(p=>`<div class="row"><input value="${esc(p.name)}" data-pn="${esc(p.id)}" class="grow" style="width:auto"><label class="row" style="gap:6px"><input type="checkbox" data-pa="${esc(p.id)}" ${p.active!==false?'checked':''}>aktivní</label></div>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><input id="np" placeholder="Jméno nové osoby" class="grow" style="width:auto" maxlength="60"><button class="btn p" id="ap">Přidat</button></div></div>
-  <div class="card"><h3>Aplikace a titulní stránka</h3>
-    <div class="f"><label for="stt">Název</label><input id="stt" value="${esc(st.title||'Fantomas a Medour')}" maxlength="60"></div>
-    <div class="f"><label for="stw">Uvítací text</label><input id="stw" value="${esc(st.welcome||'')}" placeholder="Vyber scénu a ťukni do zóny." maxlength="160"></div>
-    <div class="f"><label for="sth">Po spuštění rovnou otevřít scénu</label><select id="sth"><option value="">Ne, ukázat titulní stránku</option>${sc.map(s=>`<option value="${esc(s.id)}" ${st.home===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
-    <label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" id="sts" ${st.summary!==false?'checked':''}> Ukazovat dnešní souhrn</label>
-    <button class="btn p" id="sv">Uložit</button></div>
-  ${dev_}</div>`;
-  $('#pp').onclick=()=>pickPerson();
+/* ---------- Nastavení: dialog se 4 částmi ---------- */
+const setState={sec:'osoba',proj:null,edit:null,confirm:null};
+function openSet(sec,projId){setState.sec=sec||setState.sec;setState.proj=projId||null;setState.edit=null;setState.confirm=null;$('#set').classList.add('open');renderPanel()}
+function closeSet(){$('#set').classList.remove('open');setState.edit=null}
+$('#bset').onclick=()=>openSet();$('#sclose').onclick=closeSet;
+$('#set').onclick=e=>{if(e.target.id==='set')closeSet()};
+for(const b of $$('[data-sp]'))b.onclick=()=>{setState.sec=b.dataset.sp;setState.proj=null;setState.edit=null;setState.confirm=null;renderPanel()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ov').classList.contains('open')&&!timer)closeM();else if($('#set').classList.contains('open'))closeSet()}});
+const ro=()=>S.admin?'':'<p class="mut">Úpravy může dělat jen správce (úroveň Editor).</p>';
+function confirmBox(text,yes){return `<div class="card" style="margin:8px 0;border-color:var(--bad)"><p style="margin:0 0 10px">${text}</p><div class="row"><button class="btn s" data-cn>Ne</button><button class="btn s d" data-cy="${esc(yes)}">Odebrat</button></div></div>`}
+function renderPanel(){
+  for(const b of $$('[data-sp]'))b.classList.toggle('on',b.dataset.sp===setState.sec);
+  const P=$('#spanel');
+  ({osoba:panelPeople,projekt:P=>setState.proj?panelProject(P):panelProjects(P),ukladani:panelStorage,vystupy:panelOutputs})[setState.sec](P);
+}
+/* Osoba */
+function panelPeople(P){
+  const ps=[...S.people].sort((a,b)=>String(a.name).localeCompare(b.name,'cs'));
+  P.innerHTML=`<h3>Osoba</h3><p class="mut">Lidé, kteří zaznamenávají. Po spuštění aplikace si každý vybere své jméno v liště.</p>${ro()}
+  <div>${ps.map(p=>setState.edit===p.id?`<div class="li"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
+   :`<div class="li"><span class="grow"><b>${esc(p.name)}</b>${p.active===false?' <span class="mut">· neaktivní</span>':''}</span>${S.admin?`<button class="btn s" data-ed="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>${setState.confirm===p.id?confirmBox(`Odebrat osobu <b>${esc(p.name)}</b>? Její už uložené záznamy zůstanou.`,p.id):''}`).join('')||'<p class="mut">Zatím nikdo.</p>'}</div>
+  ${S.admin?`<div class="row sec"><input id="np" placeholder="Jméno nové osoby" maxlength="60" class="grow" style="width:auto"><button class="btn p" id="ap">Přidat</button></div>`:''}`;
+  if(!S.admin)return;
   $('#ap').onclick=async()=>{const n=$('#np').value.trim();if(!n)return;if(S.people.some(p=>p.name.toLowerCase()===n.toLowerCase())){toast('Tato osoba už existuje.');return}
-    try{const id=rid();await B.put('people',id,{name:n,active:true});if(!me())LS.set('fm.person',id);toast('Přidáno: '+n);render(true)}catch(e){toast('Uložení se nepodařilo.')}};
+    try{await B.put('people',rid(),{name:n,active:true});toast('Přidáno: '+n);renderPanel();$('#np')?.focus()}catch(e){toast('Uložení se nepodařilo.')}};
   $('#np').onkeydown=e=>{if(e.key==='Enter')$('#ap').click()};
-  for(const el of document.querySelectorAll('[data-pn]'))el.onchange=async()=>{const p=S.people.find(x=>x.id===el.dataset.pn),n=el.value.trim();if(!n||!p)return;const{id,...d}=p;await B.put('people',id,{...d,name:n}).catch(()=>toast('Uložení se nepodařilo.'));toast('Uloženo.')};
-  for(const el of document.querySelectorAll('[data-pa]'))el.onchange=async()=>{const p=S.people.find(x=>x.id===el.dataset.pa);if(!p)return;const{id,...d}=p;await B.put('people',id,{...d,active:el.checked}).catch(()=>toast('Uložení se nepodařilo.'))};
-  for(const el of document.querySelectorAll('[data-up]'))el.onclick=async()=>{const k=+el.dataset.up;const a=sc[k-1],b=sc[k];const o=(x,n)=>{const{id,...d}=x;return B.put('scenes',id,{...d,order:n})};try{await o(b,k-1);await o(a,k);render(true)}catch(e){toast('Uložení se nepodařilo.')}};
-  $('#sv').onclick=async()=>{try{await B.put('settings','app',{title:$('#stt').value.trim(),welcome:$('#stw').value.trim(),home:$('#sth').value,summary:$('#sts').checked});toast('Nastavení uloženo.')}catch(e){toast('Uložení se nepodařilo.')}};
-  $('#nf').onchange=e=>newScene(e.target.files[0]);
+  for(const b of P.querySelectorAll('[data-ed]'))b.onclick=()=>{setState.edit=b.dataset.ed;setState.confirm=null;renderPanel();$('#ein').select()};
+  for(const b of P.querySelectorAll('[data-rm]'))b.onclick=()=>{setState.confirm=b.dataset.rm;setState.edit=null;renderPanel()};
+  P.querySelector('[data-cn]')&&(P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()});
+  P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=async()=>{const id=setState.confirm;try{await B.del('people',id);if(person&&person.id===id)person=null;setState.confirm=null;toast('Odebráno.');render()}catch(e){toast('Odebrání se nepodařilo.')}renderPanel()});
+  if($('#esave')){const sv=async()=>{const p=S.people.find(x=>x.id===setState.edit),n=$('#ein').value.trim();if(!p||!n)return;const{id,...d}=p;try{await B.put('people',id,{...d,name:n});if(person&&person.id===id)person={...person,name:n};setState.edit=null;toast('Uloženo.');render()}catch(e){toast('Uložení se nepodařilo.')}renderPanel()};
+    $('#esave').onclick=sv;$('#ein').onkeydown=e=>{if(e.key==='Enter')sv()};$('#ecan').onclick=()=>{setState.edit=null;renderPanel()}}
 }
-async function prepImage(file){
-  const url=URL.createObjectURL(file);
-  const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
-  let w=img.naturalWidth||1600,h=img.naturalHeight||1200;const k=Math.min(1,2000/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
-  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-  const q=S.mode==='local'?.75:.86;
-  return{w,h,blob:await new Promise(r=>c.toBlob(r,'image/jpeg',q)),data:S.mode==='local'?c.toDataURL('image/jpeg',q):null};
+/* Projekt – seznam */
+function panelProjects(P){
+  const ps=S.scenes.map(norm).sort((a,b)=>(a.order??0)-(b.order??0));
+  P.innerHTML=`<h3>Projekt</h3><p class="mut">Každý projekt má název, jeden obrázek se zónami a číselník výstupů.</p>${ro()}
+  <div>${ps.map(p=>`<div class="li"><img src="${esc(p.img)}" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="mut">${(p.zones||[]).length} zón · ${(p.codes||[]).length} položek číselníku</span></span>
+    ${S.admin?`<button class="btn s" data-op="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>${setState.confirm===p.id?confirmBox(`Odebrat projekt <b>${esc(p.name)}</b>? Zóny a číselník zmizí, uložené záznamy zůstanou.`,p.id):''}`).join('')||'<p class="mut">Zatím žádný projekt.</p>'}</div>
+  ${S.admin?`<div class="sec"><label class="btn p" style="cursor:pointer">+ Nový projekt z obrázku<input type="file" id="nf" accept="image/*" hidden></label><p class="mut" style="font-size:14px">JPG, PNG, WebP nebo SVG. PDF výkres nejdřív ulož jako obrázek.</p></div>`:''}`;
+  if(!S.admin)return;
+  for(const b of P.querySelectorAll('[data-op]'))b.onclick=()=>{setState.proj=b.dataset.op;setState.edit=null;setState.confirm=null;renderPanel()};
+  for(const b of P.querySelectorAll('[data-rm]'))b.onclick=()=>{setState.confirm=b.dataset.rm;renderPanel()};
+  P.querySelector('[data-cn]')&&(P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()});
+  P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=async()=>{try{await B.del('scenes',setState.confirm);setState.confirm=null;toast('Projekt odebrán.');render(true)}catch(e){toast('Odebrání se nepodařilo.')}renderPanel()});
+  $('#nf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await upImage(f);if(!im)return;
+    const id='x'+rid(),p={name:f.name.replace(/\.[^.]+$/,'').slice(0,60)||'Nový projekt',...im,zones:[],codes:[],active:true,order:S.scenes.length,ver:0};
+    if(await saveProj({id,...p})){toast('Projekt založen.');setState.proj=id;LS.set('fm.last',id);renderPanel()}};
 }
-async function newScene(file){
-  if(!file)return;toast('Zpracovávám obrázek…');
-  try{const im=await prepImage(file);let img,asset='';
-    if(S.mode==='db'){if(!S.assets){toast('Nahrávat obrázky mohou jen editoři.');return}const a=await S.assets.upload(im.blob);img=a.url||('/_blob/'+a.id);asset=a.id}else img=im.data;
-    E={sc:{id:'x'+rid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,60)||'Nová scéna',img,asset,w:im.w,h:im.h,zones:[],confirm:false,delay:5,outside:'ignore',active:true,order:S.scenes.length,ver:0},isNew:true};
-    go('editor-'+E.sc.id);
-  }catch(e){toast('Obrázek se nepodařilo načíst'+(e&&e.message?': '+e.message:'.'))}
+/* Projekt – detail: Název, Obrázek (+Zóny), Číselník */
+function panelProject(P){
+  const p=proj(setState.proj);if(!p){setState.proj=null;return panelProjects(P)}
+  const e=setState.edit;
+  P.innerHTML=`<button class="btn s" id="pb">← Projekty</button>
+  <div class="sec" style="border:0"><h3>Název</h3>
+   ${e==='name'?`<div class="row" style="margin-top:8px"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
+   :`<div class="li" style="border:0"><b class="grow" style="font-size:20px">${esc(p.name)}</b><button class="btn s" id="en">Upravit</button></div>`}</div>
+  <div class="sec"><h3>Obrázek</h3>
+   <div class="li" style="border:0"><img src="${esc(p.img)}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
+   <label class="btn s" style="cursor:pointer">Změnit obrázek<input type="file" id="cf" accept="image/*" hidden></label></div>
+   <h3 style="font-size:16px;margin-top:6px">Zóny</h3>
+   <div>${(p.zones||[]).map(z=>{const o=outOf(p,z);return `<div class="li"><span class="sw" style="background:${esc(zcol(p,z))}"></span><span class="grow"><b>${esc(z.name)}</b> → ${o?esc(o.name):'<span class="mut">bez výstupu</span>'}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
+   <button class="btn p" id="ez" style="margin-top:8px">Kreslit a upravit zóny</button></div>
+  <div class="sec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna má přiřazenou jednu položku.</p>
+   <div>${(p.codes||[]).map(c=>e==='c:'+c.id?`<div class="li"><input id="cn" value="${esc(c.name)}" placeholder="Název" maxlength="60" style="flex:2;width:auto"><input id="cc" value="${esc(c.code||'')}" placeholder="Kód" maxlength="20" style="flex:1;width:auto">
+       <div class="cols" style="width:100%">${COLORS.map(k=>`<button data-k="${k}" class="${c.color===k?'on':''}" style="background:${k}" aria-label="Barva"></button>`).join('')}</div><button class="btn s p" id="csave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
+     :`<div class="li"><span class="sw" style="background:${esc(c.color)}"></span><span class="grow"><b>${esc(c.name)}</b>${c.code?` <span class="mut">· ${esc(c.code)}</span>`:''}</span><button class="btn s" data-ce="${esc(c.id)}">Upravit</button><button class="btn s d" data-crm="${esc(c.id)}">Odebrat</button></div>${setState.confirm==='c:'+c.id?confirmBox(`Odebrat položku <b>${esc(c.name)}</b>? Zóny s tímto výstupem zůstanou bez výstupu.`,c.id):''}`).join('')||'<p class="mut">Číselník je prázdný.</p>'}</div>
+   <div class="row" style="margin-top:10px"><input id="ncn" placeholder="Nová položka, např. Fantomas" maxlength="60" style="flex:2;width:auto"><input id="ncc" placeholder="Kód" maxlength="20" style="flex:1;width:auto"><button class="btn p" id="nca">Přidat</button></div></div>
+  <div class="sec"><label class="row" style="gap:8px"><input type="checkbox" id="pa" ${p.active!==false?'checked':''}> Nabízet projekt v liště</label></div>`;
+  $('#pb').onclick=()=>{setState.proj=null;setState.edit=null;setState.confirm=null;renderPanel()};
+  const upd=async f=>{const q=JSON.parse(JSON.stringify(proj(p.id)));f(q);if(await saveProj(q)){setState.edit=null;setState.confirm=null;renderPanel()}};
+  $('#en')&&($('#en').onclick=()=>{setState.edit='name';renderPanel();$('#ein').select()});
+  if($('#esave')&&e==='name'){const sv=()=>{const n=$('#ein').value.trim();if(n)upd(q=>q.name=n)};$('#esave').onclick=sv;$('#ein').onkeydown=k=>{if(k.key==='Enter')sv()}}
+  $('#ecan')&&($('#ecan').onclick=()=>{setState.edit=null;renderPanel()});
+  $('#cf').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const im=await upImage(f);if(im)upd(q=>Object.assign(q,im))};
+  $('#ez').onclick=()=>{closeSet();location.hash='editor-'+p.id};
+  $('#pa').onchange=ev=>upd(q=>q.active=ev.target.checked);
+  for(const b of P.querySelectorAll('[data-ce]'))b.onclick=()=>{setState.edit='c:'+b.dataset.ce;setState.confirm=null;renderPanel();$('#cn').select()};
+  for(const b of P.querySelectorAll('[data-crm]'))b.onclick=()=>{setState.confirm='c:'+b.dataset.crm;setState.edit=null;renderPanel()};
+  P.querySelector('[data-cn]')&&(P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()});
+  P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=()=>{const cid=P.querySelector('[data-cy]').dataset.cy;upd(q=>{q.codes=q.codes.filter(c=>c.id!==cid);q.zones.forEach(z=>{if(z.out===cid)delete z.out})})});
+  if($('#csave')){const cid=e.slice(2);let col=(p.codes.find(c=>c.id===cid)||{}).color;
+    for(const b of P.querySelectorAll('[data-k]'))b.onclick=()=>{col=b.dataset.k;for(const x of P.querySelectorAll('[data-k]'))x.classList.toggle('on',x===b)};
+    $('#csave').onclick=()=>{const n=$('#cn').value.trim();if(!n)return;upd(q=>{const c=q.codes.find(c=>c.id===cid);if(c){c.name=n;c.code=$('#cc').value.trim();c.color=col}})}}
+  $('#nca').onclick=()=>{const n=$('#ncn').value.trim();if(!n)return;if(p.codes.some(c=>c.name.toLowerCase()===n.toLowerCase())){toast('Tato položka už v číselníku je.');return}
+    upd(q=>q.codes.push({id:'c'+rid(),name:n,code:$('#ncc').value.trim(),color:COLORS[q.codes.length%8]}))};
+  $('#ncn').onkeydown=k=>{if(k.key==='Enter')$('#nca').click()};
+}
+async function upImage(file){
+  toast('Zpracovávám obrázek…');
+  try{const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+    let w=img.naturalWidth||1600,h=img.naturalHeight||1200;const k=Math.min(1,2000/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
+    if(S.mode==='db'){if(!S.assets){toast('Nahrávat obrázky mohou jen editoři.');return null}
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));const a=await S.assets.upload(blob);return{img:a.url||('/_blob/'+a.id),asset:a.id,w,h}}
+    return{img:c.toDataURL('image/jpeg',.75),asset:'',w,h};
+  }catch(e){toast('Obrázek se nepodařilo načíst.');return null}
+}
+/* Ukládání dat */
+function panelStorage(P){
+  const c=cfg(),n95=items().length;
+  P.innerHTML=`<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
+  <div class="sec"><div class="f"><label for="sd">Odpočet před uložením (sekundy, 0 = hned)</label><input id="sd" type="number" min="0" max="60" value="${+c.delay}" ${S.admin?'':'disabled'} style="max-width:160px"></div>
+   <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Před odpočtem se ptát „Chcete uložit…?“</label>
+   <div class="f"><label for="so">Ťuknutí mimo zóny</label><select id="so" ${S.admin?'':'disabled'} style="max-width:360px"><option value="ignore" ${c.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${c.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
+   ${S.admin?'<button class="btn p" id="ss">Uložit</button>':ro()}</div>
+  <div class="sec"><h3 style="font-size:16px">Úložiště</h3>
+   <p>${S.mode==='db'?'<b>Sdílená databáze.</b> Záznamy ze všech zařízení se sbírají na jedno místo.':'<b>Jen toto zařízení.</b> Data zůstávají v tomto prohlížeči. Sdílená databáze běží ve verzi na Claude.'}</p>
+   <p class="mut">Záznamů za posledních 95 dní: ${n95} · Čeká na odeslání: ${qlen()} · ID zařízení: ${esc(dev)}${S.err?' · <b style="color:var(--bad)">poslední odeslání selhalo</b>':''}</p>
+   <button class="btn" id="sf" ${qlen()?'':'disabled'}>Odeslat čekající záznamy</button></div>`;
+  $('#sf').onclick=()=>{queueFlush();chain.then(()=>{toast(qlen()?'Odeslání se nepodařilo, zkusím to později.':'Odesláno.');renderPanel()})};
+  if(!S.admin)return;
+  $('#ss').onclick=async()=>{try{await B.put('settings','app',{...S.settings,delay:Math.min(60,Math.max(0,+$('#sd').value||0)),confirm:$('#sc').checked,outside:$('#so').value});toast('Uloženo.')}catch(e){toast('Uložení se nepodařilo.')}};
+}
+/* Výstupy */
+function panelOutputs(P){
+  const rows=filtered(),show=rows.slice(0,100);
+  P.innerHTML=`<h3>Výstupy</h3><p class="mut">Záznamy k exportu do Excelu. Grafy najdeš v Přehledech.</p>${filterBar(true)}
+  <div class="row" style="margin-bottom:10px"><span class="grow"><b>${rows.length}</b> záznamů</span><button class="btn s p" id="csv">Stáhnout CSV</button><button class="btn s" id="cp">Kopírovat</button><a class="btn s" href="#prehledy" id="tost">Přehledy</a></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Čas</th><th>Osoba</th><th>Projekt</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
+  ${show.map(i=>`<tr><td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>'}
+  </tbody></table></div>${rows.length>100?'<p class="mut">Zobrazeno posledních 100, export obsahuje všechny.</p>':''}`;
+  bindFilters(P,renderPanel);
+  $('#tost').onclick=closeSet;
+  const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
+  $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
 }
 
-/* ---------- editor scény a zón ---------- */
+/* ---------- editor zón (celá obrazovka) ---------- */
 let E=null;
 function viewEditor(id){
-  if(!S.admin){$('#view').innerHTML='<p style="padding:24px 0">Editor je jen pro správce.</p>';return}
-  if(!E||E.sc.id!==id){const s=scene(id);if(!s){$('#view').innerHTML=`<p style="padding:24px 0">${S.loaded?'Scéna nenalezena.':'Načítám…'}</p>`;return}const{...c}=s;E={sc:JSON.parse(JSON.stringify(c)),isNew:false}}
-  Object.assign(E,{tool:E.tool||'sel',sel:E.sel||null,draft:[],undo:E.undo||[]});
+  const v=$('#view');
+  if(!S.admin){v.innerHTML='<p class="wrap">Editor je jen pro správce.</p>';return}
+  const p=proj(id);if(!p){v.innerHTML=`<p class="wrap">${S.loaded?'Projekt nenalezen.':'Načítám…'}</p>`;return}
+  if(!E||E.id!==id)E={id,sc:JSON.parse(JSON.stringify(p)),tool:'sel',sel:null,draft:[],undo:[]};
   const s=E.sc;
-  $('#view').innerHTML=`<div class="capbar"><a class="btn s" href="#nastaveni" id="eb" style="display:inline-flex;align-items:center;text-decoration:none">← Zpět</a><h1 class="grow">Úprava scény</h1><button class="btn p" id="esv">Uložit scénu</button></div>
-  <div class="edgrid"><div>
-    <div class="tools" id="tools"><button class="btn s" data-t="sel">Vybrat a posunout</button><button class="btn s" data-t="poly">Kreslit mnohoúhelník</button><button class="btn s" data-t="rect">Kreslit obdélník</button>
-      <button class="btn s" id="fin" hidden>Hotovo</button><button class="btn s" id="und">Zpět o krok</button></div>
+  v.innerHTML=`<div class="edgrid"><div>
+    <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b><button class="btn p" id="esv">Uložit zóny</button></div>
+    <div class="tools"><button class="btn s" data-t="sel">Vybrat a posunout</button><button class="btn s" data-t="poly">Kreslit mnohoúhelník</button><button class="btn s" data-t="rect">Kreslit obdélník</button><button class="btn s" id="fin" hidden>Hotovo</button><button class="btn s" id="und">Zpět o krok</button></div>
     <p class="mut" id="hint" style="margin:0 0 8px;font-size:14px"></p>
-    <div class="stagewrap"><div class="stage ed" id="es"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
-  </div><div>
-    <div class="card"><h3>Scéna</h3>
-      <div class="f"><label for="en">Název</label><input id="en" value="${esc(s.name)}" maxlength="60"></div>
-      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ec" ${s.confirm===true?'checked':''}> Ptát se „Chcete uložit…?“</label>
-      <div class="f"><label for="ed">Odpočet před uložením (s, 0 = hned)</label><input id="ed" type="number" min="0" max="60" value="${+(s.delay??5)}"></div>
-      <div class="f"><label for="eo">Ťuknutí mimo zóny</label><select id="eo"><option value="ignore" ${s.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${s.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
-      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="ea" ${s.active!==false?'checked':''}> Zobrazovat uživatelům</label>
-    </div>
-    <div class="card" style="margin-top:14px"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div>
-    ${E.isNew?'':'<button class="btn d" id="edel" style="margin-top:14px;width:100%">Smazat scénu</button>'}
-  </div></div>`;
-  const bindS=(id,f)=>{$('#'+id).oninput=$('#'+id).onchange=e=>f(e.target)};
-  bindS('en',t=>s.name=t.value);bindS('ec',t=>s.confirm=t.checked);bindS('ed',t=>s.delay=Math.min(60,Math.max(0,+t.value||0)));bindS('eo',t=>s.outside=t.value);bindS('ea',t=>s.active=t.checked);
-  for(const b of document.querySelectorAll('[data-t]'))b.onclick=()=>{E.tool=b.dataset.t;E.draft=[];edDraw()};
-  $('#fin').onclick=finishPoly;$('#und').onclick=()=>{const u=E.undo.pop();if(u){s.zones=JSON.parse(u);E.sel=s.zones.find(z=>z.id===E.sel)?E.sel:null;edDraw();edList()}};
-  $('#esv').onclick=saveScene;
-  $('#edel')&&($('#edel').onclick=()=>{modal(`<h3>Smazat scénu ${esc(s.name)}?</h3><p>Zóny zmizí. Už uložené záznamy zůstanou.</p><div class="row"><button class="btn" id="dn">Ne</button><button class="btn d" id="dy">Smazat</button></div>`);$('#dn').onclick=close;$('#dy').onclick=async()=>{try{await B.del('scenes',s.id);close();E=null;go('nastaveni');toast('Scéna smazána.')}catch(e){close();toast('Smazání se nepodařilo.')}}});
+    <div class="stagewrap"><div class="stage ed"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
+  </div><div><div class="card"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div></div></div>`;
+  $('#eb').onclick=()=>{if(E&&JSON.stringify(E.sc.zones)!==JSON.stringify(proj(id)?.zones)){modal(`<h3>Odejít bez uložení?</h3><p>Změny zón se ztratí.</p><div class="row"><button class="btn" id="mn">Zůstat</button><button class="btn d" id="my">Odejít</button></div>`);$('#mn').onclick=closeM;$('#my').onclick=()=>{closeM();leave()}}else leave()};
+  const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
+  for(const b of $$('[data-t]'))b.onclick=()=>{E.tool=b.dataset.t;E.draft=[];edDraw()};
+  $('#fin').onclick=finishPoly;$('#und').onclick=()=>{const u=E.undo.pop();if(u){s.zones=JSON.parse(u);if(!s.zones.find(z=>z.id===E.sel))E.sel=null;edDraw();edList()}};
+  $('#esv').onclick=async()=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));$('#esv').disabled=true;if(await saveProj(q))toast('Zóny uloženy.');$('#esv').disabled=false};
   bindEditorPointer();edDraw();edList();
 }
 const snap=()=>{E.undo.push(JSON.stringify(E.sc.zones));if(E.undo.length>60)E.undo.shift()};
 function edDraw(){
   const s=E.sc,W=1000,H=1000*s.h/s.w,svg=$('#esvg');if(!svg)return;
-  for(const b of document.querySelectorAll('[data-t]'))b.classList.toggle('on',b.dataset.t===E.tool);
+  for(const b of $$('[data-t]'))b.classList.toggle('on',b.dataset.t===E.tool);
   $('#fin').hidden=E.tool!=='poly';
   $('#hint').textContent={sel:'Ťukni na zónu a vyber ji. Táhnutím posuneš zónu, táhnutím bílého bodu změníš tvar.',poly:'Ťukej body obrysu. Uzavřeš ťuknutím na první bod nebo tlačítkem Hotovo.',rect:'Táhni přes oblast, kterou má zóna pokrývat.'}[E.tool];
   const P=z=>z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
-  let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z)}" style="--c:${esc(z.color)}"></polygon>`).join('');
-  h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}</text>`}).join('');
+  let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
+  h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;const o=outOf(s,z);return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}${o?' → '+esc(o.name):''}</text>`}).join('');
   const z=s.zones.find(z=>z.id===E.sel);
   if(z&&E.tool==='sel')h+=z.pts.map(([x,y],i)=>`<circle data-v="${i}" cx="${x*W}" cy="${y*H}" r="${W/90}"></circle>`).join('');
   if(E.draft.length)h+=`<polyline points="${E.draft.map(([x,y])=>`${x*W},${y*H}`).join(' ')}"></polyline>`+E.draft.map(([x,y],i)=>`<circle cx="${x*W}" cy="${y*H}" r="${W/(i?140:80)}"></circle>`).join('');
@@ -464,61 +521,47 @@ function edDraw(){
 }
 function edList(){
   const s=E.sc;
-  $('#zl').innerHTML=s.zones.map(z=>`<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(z.color)}"></span><span class="grow">${esc(z.name)}</span><span class="mut">${z.pts.length} b.</span></button>`).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástrojem nahoře.</p>';
-  for(const b of document.querySelectorAll('[data-sel]'))b.onclick=()=>{E.sel=b.dataset.sel;E.tool='sel';edDraw();edList()};
+  $('#zl').innerHTML=s.zones.map(z=>{const o=outOf(s,z);return `<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(zcol(s,z))}"></span><span class="grow">${esc(z.name)}</span><span class="mut">${o?esc(o.name):'—'}</span></button>`}).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástrojem vlevo.</p>';
+  for(const b of $$('[data-sel]'))b.onclick=()=>{E.sel=b.dataset.sel;E.tool='sel';edDraw();edList()};
   const z=s.zones.find(z=>z.id===E.sel);
   $('#zf').innerHTML=z?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px">
-    <div class="f"><label for="zn">Název zóny (ukládá se do záznamu)</label><input id="zn" value="${esc(z.name)}" maxlength="60"></div>
-    <div class="row"><div class="f grow"><label for="zc">Kód</label><input id="zc" value="${esc(z.code||'')}" maxlength="20"></div><div class="f grow"><label for="zk">Kategorie</label><input id="zk" value="${esc(z.cat||'')}" maxlength="40"></div></div>
-    <div class="f"><label>Barva</label><div class="cols">${COLORS.map(c=>`<button data-c="${c}" class="${z.color===c?'on':''}" style="background:${c}" aria-label="Barva ${c}"></button>`).join('')}</div></div>
+    <div class="f"><label for="zn">Název zóny</label><input id="zn" value="${esc(z.name)}" maxlength="60"></div>
+    <div class="f"><label for="zo">Výstup z číselníku</label><select id="zo"><option value="">— bez výstupu —</option>${(s.codes||[]).map(c=>`<option value="${esc(c.id)}" ${z.out===c.id?'selected':''}>${esc(c.name)}${c.code?' ('+esc(c.code)+')':''}</option>`).join('')}</select>
+      ${(s.codes||[]).length?'':'<span class="mut" style="font-size:13px">Číselník je prázdný – položky přidáš v Nastavení → Projekt.</span>'}</div>
     <div class="f"><label for="zp">Priorita při překryvu (vyšší vyhrává)</label><input id="zp" type="number" value="${+(z.prio||0)}"></div>
     <button class="btn d s" id="zd">Smazat zónu</button></div>`:'';
   if(!z)return;
-  const up=(id,f)=>{$('#'+id).oninput=e=>{f(e.target.value);edDraw();$(`[data-sel="${CSS.escape(z.id)}"] .grow`).textContent=z.name}};
-  up('zn',v=>z.name=v);up('zc',v=>z.code=v);up('zk',v=>z.cat=v);up('zp',v=>z.prio=+v||0);
-  for(const b of document.querySelectorAll('[data-c]'))b.onclick=()=>{z.color=b.dataset.c;edDraw();edList()};
+  $('#zn').oninput=e=>{z.name=e.target.value;edDraw();const g=$(`[data-sel="${CSS.escape(z.id)}"] .grow`);if(g)g.textContent=z.name};
+  $('#zo').onchange=e=>{snap();if(e.target.value)z.out=e.target.value;else delete z.out;edDraw();edList()};
+  $('#zp').oninput=e=>{z.prio=+e.target.value||0;edDraw()};
   $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;edDraw();edList()};
 }
-function addZone(pts){snap();const s=E.sc,z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),code:'',cat:'',color:COLORS[s.zones.length%COLORS.length],prio:s.zones.length,pts};s.zones.push(z);E.sel=z.id;E.tool='sel';E.draft=[];edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
+function addZone(pts){snap();const s=E.sc,free=(s.codes||[]).find(c=>!s.zones.some(z=>z.out===c.id));
+  const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts,color:COLORS[s.zones.length%8]};if(free)z.out=free.id;
+  s.zones.push(z);E.sel=z.id;E.tool='sel';E.draft=[];edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
 function finishPoly(){if(E.draft.length>=3)addZone(E.draft.map(p=>p.map(v=>+v.toFixed(4))));else toast('Mnohoúhelník potřebuje aspoň 3 body.')}
 function bindEditorPointer(){
   const svg=$('#esvg');let drag=null;
   const pos=e=>{const r=svg.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),r]};
-  svg.onpointerdown=e=>{
-    const[x,y,r]=pos(e),s=E.sc;e.preventDefault();
-    if(E.tool==='poly'){
-      if(E.draft.length>=3){const[fx,fy]=E.draft[0];if(Math.hypot((fx-x)*r.width,(fy-y)*r.height)<16){finishPoly();return}}
-      E.draft.push([x,y]);edDraw();return;
-    }
-    if(E.tool==='rect'){drag={k:'rect',x0:x,y0:y};E.draft=[[x,y],[x,y],[x,y],[x,y],[x,y]];svg.setPointerCapture(e.pointerId);edDraw();return}
+  svg.onpointerdown=e=>{const[x,y,r]=pos(e),s=E.sc;e.preventDefault();
+    if(E.tool==='poly'){if(E.draft.length>=3){const[fx,fy]=E.draft[0];if(Math.hypot((fx-x)*r.width,(fy-y)*r.height)<16){finishPoly();return}}E.draft.push([x,y]);edDraw();return}
+    if(E.tool==='rect'){drag={k:'rect',x0:x,y0:y};E.draft=[[x,y],[x,y]];svg.setPointerCapture(e.pointerId);edDraw();return}
     const v=e.target.closest('circle[data-v]'),pz=e.target.closest('polygon[data-z]');
     if(v){snap();drag={k:'v',i:+v.dataset.v};svg.setPointerCapture(e.pointerId);return}
     if(pz){E.sel=pz.dataset.z;snap();drag={k:'m',x0:x,y0:y,orig:JSON.parse(JSON.stringify(s.zones.find(z=>z.id===E.sel).pts))};svg.setPointerCapture(e.pointerId);edDraw();edList();return}
-    E.sel=null;edDraw();edList();
-  };
-  svg.onpointermove=e=>{
-    if(!drag)return;const[x,y]=pos(e),z=E.sc.zones.find(z=>z.id===E.sel);
+    E.sel=null;edDraw();edList()};
+  svg.onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),z=E.sc.zones.find(z=>z.id===E.sel);
     if(drag.k==='rect'){const{x0,y0}=drag;E.draft=[[x0,y0],[x,y0],[x,y],[x0,y],[x0,y0]];edDraw();return}
-    if(!z)return;
-    if(drag.k==='v'){z.pts[drag.i]=[+x.toFixed(4),+y.toFixed(4)]}
+    if(!z)return;if(drag.k==='v')z.pts[drag.i]=[+x.toFixed(4),+y.toFixed(4)];
     if(drag.k==='m'){const dx=x-drag.x0,dy=y-drag.y0;z.pts=drag.orig.map(([a,b])=>[+Math.min(1,Math.max(0,a+dx)).toFixed(4),+Math.min(1,Math.max(0,b+dy)).toFixed(4)])}
-    edDraw();
-  };
+    edDraw()};
   svg.onpointerup=svg.onpointercancel=e=>{
     if(drag&&drag.k==='rect'){const[x,y]=pos(e),{x0,y0}=drag;drag=null;E.draft=[];
       if(Math.abs(x-x0)>.01&&Math.abs(y-y0)>.01){const a=Math.min(x,x0),b=Math.min(y,y0),c=Math.max(x,x0),d=Math.max(y,y0);addZone([[a,b],[c,b],[c,d],[a,d]].map(p=>p.map(v=>+v.toFixed(4))))}else edDraw();return}
     if(drag&&drag.k==='m'&&JSON.stringify(drag.orig)===JSON.stringify(E.sc.zones.find(z=>z.id===E.sel)?.pts))E.undo.pop();
-    drag=null;
-  };
+    drag=null};
 }
-async function saveScene(){
-  const s=E.sc;if(!s.name.trim()){toast('Scéna potřebuje název.');return}
-  const{id,...d}=s;d.ver=(d.ver||0)+1;d.updated=nowIso();
-  try{$('#esv').disabled=true;await B.put('scenes',id,d);s.ver=d.ver;E.isNew=false;toast('Scéna uložena.');$('#esv').disabled=false;
-    if(!$('#edel'))viewEditor(id)}catch(e){$('#esv').disabled=false;toast('Uložení se nepodařilo'+(e&&e.code==='invalid_argument'?' – chybí oprávnění Editor.':'.'))}
-}
-document.addEventListener('keydown',e=>{if(!route().startsWith('editor-')||!E)return;
-  if(e.target.matches('input,select'))return;
+document.addEventListener('keydown',e=>{if(!route().startsWith('editor-')||!E||e.target.matches('input,select'))return;
   if(e.key==='Escape'){E.draft=[];edDraw()}if(e.key==='Enter'&&E.tool==='poly')finishPoly();
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#und').click()}
   if((e.key==='Delete'||e.key==='Backspace')&&E.sel)$('#zd')?.click()});
@@ -528,16 +571,14 @@ async function init(){
   let db=null,user=null;
   const get=n=>Promise.race([window.claude.use(n),new Promise(r=>setTimeout(()=>r(null),15000))]).catch(()=>null);
   if(window.claude&&window.claude.use)[db,user,S.assets,S.dl]=await Promise.all(['db','user','assets','downloads'].map(get));
-  if(db){B=dbBackend(db);S.mode='db'}else{B=localBackend();S.mode='local';banner('Sdílená databáze není dostupná – data se ukládají jen v tomto zařízení.')}
+  if(db){B=dbBackend(db);S.mode='db'}else{B=localBackend();S.mode='local'}
   if(user){try{S.admin=!!(await user.canEdit())}catch(e){}try{if(await user.can('data.write')===false)S.canWrite=false}catch(e){}}else S.admin=S.mode==='local';
-  if(!S.canWrite)banner('Máš přístup jen ke čtení. Pro zaznamenávání požádej vlastníka o úroveň Contributor.');
   const ld=setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},10000);
-  let first=true;
-  B.sub('scenes',a=>{S.scenes=a;S.loaded=true;clearTimeout(ld);render();if(first){first=false;const h=S.settings.home;if(!location.hash&&h&&scene(h))go('s-'+h)}});
-  B.sub('people',a=>{S.people=a;render()});
+  B.sub('scenes',a=>{S.scenes=a;S.loaded=true;clearTimeout(ld);render()});
+  B.sub('people',a=>{S.people=a;if(person)person=S.people.find(p=>p.id===person.id)||null;render()});
   B.subDoc('settings/app',d=>{S.settings=d;render()});
   B.subRecs(daysAgo(95),a=>{S.recs=a;render()});
-  syncUi();queueFlush();render(true);
+  queueFlush();render(true);
 }
 render(true);init();
 }
