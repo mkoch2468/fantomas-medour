@@ -71,6 +71,8 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 <style>
 .ed polygon{fill-opacity:.25;stroke-opacity:1;cursor:move}.ed polygon.sel{fill-opacity:.4;stroke-width:4}
 .ed circle{fill:#fff;stroke:#151d25;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
+.ed polygon.auto{fill-opacity:.28;stroke-opacity:1;stroke-dasharray:7 4;pointer-events:none}.ed circle.seed{fill:#ffe600}
+#autop{background:var(--acc2);border-radius:12px;padding:10px 12px;margin-bottom:8px}#autop input[type=range]{width:200px;min-height:30px;padding:0;accent-color:var(--acc)}
 .ed polyline{fill:none;stroke:#ffe600;stroke-width:3;vector-effect:non-scaling-stroke;stroke-dasharray:6 4}
 .ed text{font:600 20px "Hanken Grotesk",sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:4px;pointer-events:none}
 .ed img{max-height:calc(100dvh - var(--hh) - 170px)}
@@ -155,7 +157,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.0 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.1 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -494,8 +496,9 @@ function viewEditor(id){
   const s=E.sc;
   v.innerHTML=`<div class="edgrid"><div>
     <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b><button class="btn p" id="esv">Uložit zóny</button></div>
-    <div class="tools"><button class="btn s" data-t="sel">Vybrat a posunout</button><button class="btn s" data-t="poly">Kreslit mnohoúhelník</button><button class="btn s" data-t="rect">Kreslit obdélník</button><button class="btn s" id="fin" hidden>Hotovo</button><button class="btn s" id="und">Zpět o krok</button></div>
+    <div class="tools"><button class="btn s" data-t="sel">Vybrat a posunout</button><button class="btn s" data-t="poly">Kreslit mnohoúhelník</button><button class="btn s" data-t="rect">Kreslit obdélník</button><button class="btn s" data-t="auto">Detekovat zónu automaticky</button><button class="btn s" id="fin" hidden>Hotovo</button><button class="btn s" id="und">Zpět o krok</button></div>
     <p class="mut" id="hint" style="margin:0 0 8px;font-size:14px"></p>
+    <div id="autop" class="row" hidden><label for="atol" style="font-weight:600">Citlivost</label><input type="range" id="atol" min="8" max="90" value="${LS.get('fm.atol',32)}"><span class="mut" id="ainfo"></span><span class="grow"></span><button class="btn s" id="acan">Zrušit návrh</button><button class="btn s p" id="aok" disabled>Použít jako zónu</button></div>
     <div class="stagewrap"><div class="stage ed"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
   </div><div><div class="card"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div></div></div>`;
   $('#eb').onclick=()=>{if(E&&JSON.stringify(E.sc.zones)!==JSON.stringify(proj(id)?.zones)){modal(`<h3>Odejít bez uložení?</h3><p>Změny zón se ztratí.</p><div class="row"><button class="btn" id="mn">Zůstat</button><button class="btn d" id="my">Odejít</button></div>`);$('#mn').onclick=closeM;$('#my').onclick=()=>{closeM();leave()}}else leave()};
@@ -503,6 +506,9 @@ function viewEditor(id){
   for(const b of $$('[data-t]'))b.onclick=()=>{E.tool=b.dataset.t;E.draft=[];edDraw()};
   $('#fin').onclick=finishPoly;$('#und').onclick=()=>{const u=E.undo.pop();if(u){s.zones=JSON.parse(u);if(!s.zones.find(z=>z.id===E.sel))E.sel=null;edDraw();edList()}};
   $('#esv').onclick=async()=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));$('#esv').disabled=true;if(await saveProj(q))toast('Zóny uloženy.');$('#esv').disabled=false};
+  $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.seeds&&E.seeds.length)runAuto()};
+  $('#acan').onclick=()=>{E.auto=null;E.seeds=[];$('#ainfo').textContent='';edDraw()};
+  $('#aok').onclick=()=>{if(!E.auto)return;const pts=E.auto;E.auto=null;E.seeds=[];$('#ainfo').textContent='';addZone(pts)};
   bindEditorPointer();edDraw();edList();
 }
 const snap=()=>{E.undo.push(JSON.stringify(E.sc.zones));if(E.undo.length>60)E.undo.shift()};
@@ -510,12 +516,15 @@ function edDraw(){
   const s=E.sc,W=1000,H=1000*s.h/s.w,svg=$('#esvg');if(!svg)return;
   for(const b of $$('[data-t]'))b.classList.toggle('on',b.dataset.t===E.tool);
   $('#fin').hidden=E.tool!=='poly';
-  $('#hint').textContent={sel:'Ťukni na zónu a vyber ji. Táhnutím posuneš zónu, táhnutím bílého bodu změníš tvar.',poly:'Ťukej body obrysu. Uzavřeš ťuknutím na první bod nebo tlačítkem Hotovo.',rect:'Táhni přes oblast, kterou má zóna pokrývat.'}[E.tool];
+  $('#hint').textContent={sel:'Ťukni na zónu a vyber ji. Táhnutím posuneš zónu, táhnutím bílého bodu změníš tvar.',poly:'Ťukej body obrysu. Uzavřeš ťuknutím na první bod nebo tlačítkem Hotovo.',rect:'Táhni přes oblast, kterou má zóna pokrývat.',auto:'Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; posuvníkem Citlivost určíš, jak daleko se oblast rozlije. Každé další ťuknutí přidá k návrhu další část (např. kapotu nebo okna). Znovu začneš tlačítkem Zrušit návrh.'}[E.tool];
+  $('#autop').hidden=E.tool!=='auto';$('#aok').disabled=!E.auto;
   const P=z=>z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
   let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
   h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;const o=outOf(s,z);return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}${o?' → '+esc(o.name):''}</text>`}).join('');
   const z=s.zones.find(z=>z.id===E.sel);
   if(z&&E.tool==='sel')h+=z.pts.map(([x,y],i)=>`<circle data-v="${i}" cx="${x*W}" cy="${y*H}" r="${W/90}"></circle>`).join('');
+  if(E.tool==='auto'&&E.auto)h+=`<polygon class="auto" points="${E.auto.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:#ffe600"></polygon>`;
+  if(E.tool==='auto'&&E.seeds)h+=E.seeds.map(([x,y])=>`<circle class="seed" cx="${x*W}" cy="${y*H}" r="${W/110}"></circle>`).join('');
   if(E.draft.length)h+=`<polyline points="${E.draft.map(([x,y])=>`${x*W},${y*H}`).join(' ')}"></polyline>`+E.draft.map(([x,y],i)=>`<circle cx="${x*W}" cy="${y*H}" r="${W/(i?140:80)}"></circle>`).join('');
   svg.innerHTML=h;
 }
@@ -540,11 +549,78 @@ function addZone(pts){snap();const s=E.sc,free=(s.codes||[]).find(c=>!s.zones.so
   const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts,color:COLORS[s.zones.length%8]};if(free)z.out=free.id;
   s.zones.push(z);E.sel=z.id;E.tool='sel';E.draft=[];edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
 function finishPoly(){if(E.draft.length>=3)addZone(E.draft.map(p=>p.map(v=>+v.toFixed(4))));else toast('Mnohoúhelník potřebuje aspoň 3 body.')}
+
+/* ---------- automatická detekce zóny (výběr podobných barev od ťuknutého bodu) ---------- */
+let AIMG=null,autoBusy=false,autoAgain=false;
+async function autoImage(src){
+  if(AIMG&&AIMG.src===src)return AIMG;
+  const im=new Image();im.src=src;await im.decode();
+  const k=Math.min(1,560/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(8,Math.round(im.naturalWidth*k)),h=Math.max(8,Math.round(im.naturalHeight*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+  g.filter='blur(1.2px)';g.drawImage(im,0,0,w,h);
+  AIMG={src,w,h,d:g.getImageData(0,0,w,h).data};return AIMG;
+}
+function flood(A,sx,sy,tol,m){
+  const{w,h,d}=A,N=w*h,X=Math.min(w-1,Math.max(0,Math.round(sx*w-.5))),Y=Math.min(h-1,Math.max(0,Math.round(sy*h-.5)));
+  let r=0,g=0,b=0,n=0;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=X+dx,yy=Y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const i=(yy*w+xx)*4;r+=d[i];g+=d[i+1];b+=d[i+2];n++}
+  r/=n;g/=n;b/=n;const lim=3*tol*tol;if(m[Y*w+X])return;
+  const ok=p=>{const i=p*4,R=d[i]-r,G=d[i+1]-g,B=d[i+2]-b,rm=(d[i]+r)/2;return (2+rm/256)*R*R+4*G*G+(2+(255-rm)/256)*B*B<=lim};
+  const st=[Y*w+X];m[Y*w+X]=1;
+  while(st.length){const p=st.pop(),x=p%w;
+    if(x>0&&!m[p-1]&&ok(p-1)){m[p-1]=1;st.push(p-1)}if(x<w-1&&!m[p+1]&&ok(p+1)){m[p+1]=1;st.push(p+1)}
+    if(p>=w&&!m[p-w]&&ok(p-w)){m[p-w]=1;st.push(p-w)}if(p<N-w&&!m[p+w]&&ok(p+w)){m[p+w]=1;st.push(p+w)}}
+}
+function detectMask(A,seeds,tol){
+  const{w,h}=A,N=w*h,m=new Uint8Array(N);for(const[sx,sy]of seeds)flood(A,sx,sy,tol,m);
+  for(let i=1;i<seeds.length;i++){const[x0,y0]=seeds[i-1],[x1,y1]=seeds[i],L=Math.ceil(Math.hypot((x1-x0)*w,(y1-y0)*h));for(let s=0;s<=L;s++){const cx=Math.round((x0+(x1-x0)*s/L)*w-.5),cy=Math.round((y0+(y1-y0)*s/L)*h-.5);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=cx+dx,yy=cy+dy;if(xx>=0&&yy>=0&&xx<w&&yy<h)m[yy*w+xx]=1}}}
+  // uzavření mezer (rozšířit a zúžit o 2 px) a zaplnění děr
+  const R=seeds.length>1?5:2,morph=(src,grow)=>{const t=new Uint8Array(N),o=new Uint8Array(N);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=grow?0:1;for(let k=-R;k<=R;k++){const xx=x+k;const s=xx<0||xx>=w?(grow?0:1):src[y*w+xx];if(grow?s:!s){v=grow?1:0;break}}t[y*w+x]=v}
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=grow?0:1;for(let k=-R;k<=R;k++){const yy=y+k;const s=yy<0||yy>=h?(grow?0:1):t[yy*w+x];if(grow?s:!s){v=grow?1:0;break}}o[y*w+x]=v}return o};
+  let c=morph(morph(m,true),false);
+  const out=new Uint8Array(N),q=[];
+  for(let x=0;x<w;x++){for(const y of[0,h-1]){const p=y*w+x;if(!c[p]&&!out[p]){out[p]=1;q.push(p)}}}
+  for(let y=0;y<h;y++){for(const x of[0,w-1]){const p=y*w+x;if(!c[p]&&!out[p]){out[p]=1;q.push(p)}}}
+  while(q.length){const p=q.pop(),x=p%w;for(const nb of[x>0?p-1:-1,x<w-1?p+1:-1,p-w,p+w]){if(nb<0||nb>=N||out[nb]||c[nb])continue;out[nb]=1;q.push(nb)}}
+  let area=0;for(let p=0;p<N;p++){c[p]=out[p]?0:1;area+=c[p]}
+  return{m:c,area:area/N};
+}
+function traceMask(m,w,h){
+  let s=-1;for(let i=0;i<w*h;i++)if(m[i]){s=i;break}if(s<0)return[];
+  const D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]],at=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&m[y*w+x];
+  let x=s%w,y=s/w|0,b=4;const sx=x,sy=y,pts=[[x,y]];
+  for(let k=0;k<w*h*2;k++){let f=false;
+    for(let j=1;j<=8;j++){const di=(b+j)%8,nx=x+D[di][0],ny=y+D[di][1];
+      if(at(nx,ny)){const pv=(b+j+7)%8,bx=x+D[pv][0]-nx,by=y+D[pv][1]-ny;b=D.findIndex(v=>v[0]===bx&&v[1]===by);if(b<0)b=4;x=nx;y=ny;f=true;break}}
+    if(!f||(x===sx&&y===sy))break;pts.push([x,y])}
+  return pts;
+}
+function simplify(P,eps){
+  if(P.length<4)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const[a,z]=st.pop();let mx=0,mi=-1;const[ax,ay]=P[a],[zx,zy]=P[z],L=Math.hypot(zx-ax,zy-ay)||1;
+    for(let i=a+1;i<z;i++){const dd=Math.abs((zx-ax)*(ay-P[i][1])-(ax-P[i][0])*(zy-ay))/L;if(dd>mx){mx=dd;mi=i}}
+    if(mx>eps){keep[mi]=1;st.push([a,mi],[mi,z])}}
+  return P.filter((_,i)=>keep[i]);
+}
+async function runAuto(){
+  if(autoBusy){autoAgain=true;return}autoBusy=true;
+  try{do{autoAgain=false;
+    const A=await autoImage(E.sc.img),tol=+$('#atol').value,{m,area}=detectMask(A,E.seeds,tol);
+    let P=traceMask(m,A.w,A.h);const half=Math.floor(P.length/2);
+    let eps=1.2,S=P;while(true){S=half>2?simplify(P.slice(0,half+1),eps).concat(simplify(P.slice(half).concat([P[0]]),eps).slice(1,-1)):P;if(S.length<=70||eps>12)break;eps*=1.4}
+    E.auto=S.length>=3?S.map(([x,y])=>[+((x+.5)/A.w).toFixed(4),+((y+.5)/A.h).toFixed(4)]):null;
+    $('#ainfo').textContent=!E.auto?'Nic nenalezeno – zvyš citlivost.':area<.003?'Oblast je malá – zvyš citlivost.':area>.6?`Oblast se rozlila (${Math.round(area*100)} % obrázku) – sniž citlivost.`:`Návrh z ${E.seeds.length} ťuknutí: ${Math.round(area*100)} % obrázku, ${S.length} bodů`;
+    edDraw();
+  }while(autoAgain)}catch(e){E.auto=null;$('#ainfo').textContent='Tento obrázek nejde automaticky zpracovat.';edDraw()}
+  autoBusy=false;
+}
 function bindEditorPointer(){
   const svg=$('#esvg');let drag=null;
   const pos=e=>{const r=svg.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),r]};
   svg.onpointerdown=e=>{const[x,y,r]=pos(e),s=E.sc;e.preventDefault();
     if(E.tool==='poly'){if(E.draft.length>=3){const[fx,fy]=E.draft[0];if(Math.hypot((fx-x)*r.width,(fy-y)*r.height)<16){finishPoly();return}}E.draft.push([x,y]);edDraw();return}
+    if(E.tool==='auto'){(E.seeds=E.seeds||[]).push([x,y]);runAuto();return}
     if(E.tool==='rect'){drag={k:'rect',x0:x,y0:y};E.draft=[[x,y],[x,y]];svg.setPointerCapture(e.pointerId);edDraw();return}
     const v=e.target.closest('circle[data-v]'),pz=e.target.closest('polygon[data-z]');
     if(v){snap();drag={k:'v',i:+v.dataset.v};svg.setPointerCapture(e.pointerId);return}
