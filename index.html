@@ -112,6 +112,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;bor
 .bar i{display:block;height:14px;border-radius:7px;background:var(--acc)}.bar em{font-style:normal;text-align:end;font-weight:700}.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cols24{display:flex;align-items:flex-end;gap:3px;height:140px}.cols24 div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mut)}
 .cols24 i{display:block;width:100%;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border:0;background:var(--card);min-height:36px;padding:0 12px;font-weight:600;font-size:14px;cursor:pointer}.seg button.on{background:var(--acc);color:var(--on)}
+.zg{padding:8px 0;border-top:1px solid var(--line)}.zg:first-child{border-top:0;padding-top:0}.zgh{display:flex;justify-content:space-between;margin-bottom:6px}.zg .bar{padding-left:12px}
 .heat circle{fill:#ff3b30;fill-opacity:.6;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .heat img{max-height:70dvh}
 </style>
@@ -170,7 +172,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.6 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.7 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -252,7 +254,7 @@ const cfg=()=>({delay:5,confirm:false,outside:'ignore',...S.settings});
 function items(){const out=[];for(const d of S.recs)for(const i of (d.items||[]))out.push({...i,dev:d.device});
   const seen=new Set(out.map(i=>i.id));for(const i of LS.get('fm.queue',[]))if(!seen.has(i.id))out.push({...i,dev,pending:true});return out.sort((a,b)=>a.t<b.t?1:-1)}
 const count=(arr,f)=>{const m=new Map();for(const x of arr){const k=f(x);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
-const bars=rows=>{const mx=Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([k,v,c])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%;background:${esc(c||'var(--acc)')}"></i><em>${v}</em></div>`).join('')}</div>`:'<p class="mut">Zatím nic.</p>'};
+const bars=(rows,mx0)=>{const mx=mx0||Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([k,v,c])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%;background:${esc(c||'var(--acc)')}"></i><em>${v}</em></div>`).join('')}</div>`:'<p class="mut">Zatím nic.</p>'};
 const F=LS.get('fm.f2',{per:'7',sc:'',pe:'',st:''});
 function filtered(){const from=F.per==='0'?today():daysAgo(+F.per-1);return items().filter(i=>i.t.slice(0,10)>=from&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)&&(!F.st||(F.st==='ok'?i.st==='ok':i.st!=='ok')))}
 function filterBar(withSt,pref){
@@ -377,6 +379,8 @@ function viewStats(){
   const dl=[];for(let k=Math.min(days,30)-1;k>=0;k--)dl.push(daysAgo(k));
   const byDay=dl.map(d=>ok.filter(i=>i.t.startsWith(d)).length),md=Math.max(1,...byDay);
   const hs=F.sc?proj(F.sc):null;
+  const pre=i=>F.sc||new Set(ok.map(o=>o.s)).size<2?'':i.sn+' · ';
+  const itemCol=i=>{const p=proj(i.s),c=p?.codes?.find(c=>c.name===i.zn);return c?.color||colOf(i)};
   const colOf=i=>{const p=proj(i.s);const z=p?.zones?.find(z=>z.id===i.z);return p&&z?zcol(p,z):''};
   $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Přehledy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>${filterBar(false)}
   <div class="kpis"><div class="card kpi"><b>${ok.length}</b><span>uložených záznamů</span></div>
@@ -384,7 +388,7 @@ function viewStats(){
   <div class="card kpi"><b>${new Set(ok.map(i=>i.p)).size}</b><span>aktivních osob</span></div>
   <div class="card kpi"><b>${(ok.length/days).toFixed(days>1?1:0)}</b><span>průměrně za den</span></div></div>
   <div class="g2" style="margin-top:14px">
-   <div class="card"><h3 style="margin-bottom:12px">Podle výstupu</h3>${bars(count(ok,i=>(F.sc?'':i.sn+' · ')+i.zn).map(([k,v])=>{const i=ok.find(o=>(F.sc?'':o.sn+' · ')+o.zn===k);return[k,v,colOf(i)]}))}</div>
+   <div class="card"><div class="row" style="margin-bottom:12px"><h3 class="grow">Podle výstupu</h3><div class="seg" role="group" aria-label="Způsob zobrazení"><button data-vy="cis" class="${F.vy!=='zona'?'on':''}">Podle číselníku</button><button data-vy="zona" class="${F.vy==='zona'?'on':''}">Podle zóny</button></div></div>${F.vy==='zona'?byZone(ok,itemCol,pre):bars(count(ok,i=>pre(i)+i.zn).map(([k,v])=>{const i=ok.find(o=>pre(o)+o.zn===k);return[k,v,itemCol(i)]}))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle osoby</h3>${bars(count(ok,i=>i.pn))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle hodiny dne</h3><div class="cols24">${byHour.map((v,h)=>`<div title="${h}:00 – ${v}"><i style="height:${v/mh*100}%"></i>${h%3?'':h}</div>`).join('')}</div></div>
    <div class="card"><h3 style="margin-bottom:12px">Po dnech</h3><div class="cols24">${byDay.map((v,k)=>`<div title="${dl[k]} – ${v}"><i style="height:${v/md*100}%"></i>${dl.length<=10||k%5===0?+dl[k].slice(8):''}</div>`).join('')}</div></div>
@@ -392,6 +396,13 @@ function viewStats(){
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:12px">Tepelná mapa ťuknutí</h3>
   ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(hs.img)}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jeden projekt a uvidíš, kam lidé ťukají.</p>'}</div></div>`;
   bindFilters($('#view'),viewStats);
+  for(const b of $$('[data-vy]'))b.onclick=()=>{F.vy=b.dataset.vy;LS.set('fm.f2',F);viewStats()};
+}
+function byZone(ok,col,pre){
+  const zk=i=>pre(i)+(i.zz||i.zn||'Mimo zónu');
+  const groups=count(ok,zk);if(!groups.length)return '<p class="mut">Zatím nic.</p>';
+  const mx=Math.max(1,...count(ok,i=>zk(i)+'|'+i.zn).map(r=>r[1]));
+  return groups.map(([g,tot])=>{const sub=ok.filter(i=>zk(i)===g);return `<div class="zg"><div class="zgh"><b>${esc(g)}</b><span class="mut">celkem ${tot}</span></div>${bars(count(sub,i=>i.zn).map(([k,v])=>[k,v,col(sub.find(i=>i.zn===k))]),mx)}</div>`}).join('');
 }
 function heat(p,arr){const W=1000,H=1000*(p.h||750)/(p.w||1000);return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${(p.zones||[]).map(z=>`<polygon points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))};fill:none"></polygon>`).join('')}${arr.slice(0,3000).map(i=>`<circle cx="${i.x*W}" cy="${i.y*H}" r="13" style="${i.st==='ok'?'':'fill:#888'}"></circle>`).join('')}</svg>`}
 
