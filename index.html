@@ -161,7 +161,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.4 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.5 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -229,7 +229,10 @@ function norm(p){ // starší projekty bez číselníku: číselník vznikne z n
 const proj=id=>{const p=S.scenes.find(s=>s.id===id);return p?norm(p):null};
 const projects=()=>S.scenes.filter(s=>s.active!==false).map(norm).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(b.name,'cs'));
 const cur=()=>proj(LS.get('fm.last',''))||projects()[0]||null;
-const outOf=(p,z)=>(p.codes||[]).find(c=>c.id===z.out);
+const outIds=z=>Array.isArray(z.outs)?z.outs:(z.out?[z.out]:[]);
+const outsOf=(p,z)=>outIds(z).map(id=>(p.codes||[]).find(c=>c.id===id)).filter(Boolean);
+const outOf=(p,z)=>outsOf(p,z)[0];
+const setOuts=(z,ids)=>{z.outs=ids;if(ids.length)z.out=ids[0];else delete z.out};
 const zcol=(p,z)=>outOf(p,z)?.color||z.color||COLORS[0];
 const strip=p=>{const{id,...d}=p;return JSON.parse(JSON.stringify(d))};
 async function saveProj(p){try{await B.put('scenes',p.id,{...strip(p),ver:(p.ver||0)+1,updated:nowIso()});return true}catch(e){toast(e&&e.code==='invalid_argument'?'Chybí oprávnění Editor.':'Uložení se nepodařilo.');return false}}
@@ -286,6 +289,7 @@ addEventListener('hashchange',()=>render(true));
 function render(force){
   headerUi();syncUi();const r=route(),v=$('#view');
   if(r.startsWith('editor-')){if(force||!E)viewEditor(r.slice(7));return}
+  if(r.startsWith('ciselnik-')){if(force||!v.contains(document.activeElement))viewCodes(r.slice(9));return}
   if(r==='prehledy'){if(force||!v.contains(document.activeElement))viewStats();return}
   viewCapture(force);
   if($('#set').classList.contains('open')&&!$('#spanel').contains(document.activeElement)&&!setState.edit)renderPanel();
@@ -320,9 +324,12 @@ function tap(p,x,y){
   if(!z&&c.outside!=='record'){toast('Tady není žádná zóna.');return}
   if(z){const el=$(`#stage polygon[data-z="${CSS.escape(z.id)}"]`);el?.classList.add('fl');setTimeout(()=>el?.classList.remove('fl'),300)}
   if(!person){pickPerson(()=>tap(p,x,y));return}
-  const o=z?outOf(p,z):null;
-  pend={id:rid(),t:'',p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x:+x.toFixed(4),y:+y.toFixed(4),v:p.ver||1,col:o?.color||''};
-  if(c.confirm===true)ask();else countdown();
+  const os=z?outsOf(p,z):[];
+  const go=o=>{pend={id:rid(),t:'',p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x:+x.toFixed(4),y:+y.toFixed(4),v:p.ver||1,col:o?.color||''};
+    if(c.confirm===true)ask();else countdown()};
+  if(os.length>1){modal(`<h3>${esc(z.name)}</h3><p>Vyber, co uložit.</p><div class="plist">${os.map(o=>`<button data-o="${esc(o.id)}"><span class="sw" style="background:${esc(o.color)}"></span>${esc(o.name)}${o.code?` <span class="mut">· ${esc(o.code)}</span>`:''}</button>`).join('')}</div><div class="row" style="margin-top:14px"><button class="btn" id="mc">Zrušit</button></div>`);
+    for(const b of $$('[data-o]'))b.onclick=()=>go(os.find(o=>o.id===b.dataset.o));$('#mc').onclick=closeM;return}
+  go(os[0]||null);
 }
 function ask(){modal(`<h3>Chcete uložit ${esc(pend.zn)}?</h3><p>${esc(pend.pn)} · ${esc(pend.sn)}</p><div class="row"><button class="btn" id="no">Ne</button><button class="btn p" id="yes">Ano</button></div>`);
   $('#yes').focus();$('#no').onclick=()=>{done('ne');closeM()};$('#yes').onclick=countdown}
@@ -424,8 +431,8 @@ function panelProject(P){
    <div class="li" style="border:0"><img src="${esc(p.img)}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
    <label class="btn s" style="cursor:pointer">Změnit obrázek<input type="file" id="cf" accept="image/*" hidden></label></div>
    <h3 style="font-size:16px;margin-top:6px">Zóny</h3>
-   <div>${(p.zones||[]).map(z=>{const o=outOf(p,z);return `<div class="li"><span class="sw" style="background:${esc(zcol(p,z))}"></span><span class="grow"><b>${esc(z.name)}</b> → ${o?esc(o.name):'<span class="mut">bez výstupu</span>'}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
-   <button class="btn p" id="ez" style="margin-top:8px">Kreslit a upravit zóny</button></div>
+   <div>${(p.zones||[]).map(z=>{const os=outsOf(p,z);return `<div class="li"><span class="sw" style="background:${esc(zcol(p,z))}"></span><span class="grow"><b>${esc(z.name)}</b> → ${os.length?os.map(o=>esc(o.name)).join(', '):'<span class="mut">bez výstupu</span>'}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
+   <div class="row" style="margin-top:8px"><button class="btn p" id="ez">Kreslit a upravit zóny</button><button class="btn" id="ezc">Zóna – Číselník</button></div></div>
   <div class="sec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna má přiřazenou jednu položku.</p>
    <div>${(p.codes||[]).map(c=>e==='c:'+c.id?`<div class="li"><input id="cn" value="${esc(c.name)}" placeholder="Název" maxlength="60" style="flex:2;width:auto"><input id="cc" value="${esc(c.code||'')}" placeholder="Kód" maxlength="20" style="flex:1;width:auto">
        <div class="cols" style="width:100%">${COLORS.map(k=>`<button data-k="${k}" class="${c.color===k?'on':''}" style="background:${k}" aria-label="Barva"></button>`).join('')}</div><button class="btn s p" id="csave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
@@ -439,11 +446,12 @@ function panelProject(P){
   $('#ecan')&&($('#ecan').onclick=()=>{setState.edit=null;renderPanel()});
   $('#cf').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const im=await upImage(f);if(im)upd(q=>Object.assign(q,im))};
   $('#ez').onclick=()=>{closeSet();location.hash='editor-'+p.id};
+  $('#ezc').onclick=()=>{closeSet();CZ=null;location.hash='ciselnik-'+p.id};
   $('#pa').onchange=ev=>upd(q=>q.active=ev.target.checked);
   for(const b of P.querySelectorAll('[data-ce]'))b.onclick=()=>{setState.edit='c:'+b.dataset.ce;setState.confirm=null;renderPanel();$('#cn').select()};
   for(const b of P.querySelectorAll('[data-crm]'))b.onclick=()=>{setState.confirm='c:'+b.dataset.crm;setState.edit=null;renderPanel()};
   P.querySelector('[data-cn]')&&(P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()});
-  P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=()=>{const cid=P.querySelector('[data-cy]').dataset.cy;upd(q=>{q.codes=q.codes.filter(c=>c.id!==cid);q.zones.forEach(z=>{if(z.out===cid)delete z.out})})});
+  P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=()=>{const cid=P.querySelector('[data-cy]').dataset.cy;upd(q=>{q.codes=q.codes.filter(c=>c.id!==cid);q.zones.forEach(z=>setOuts(z,outIds(z).filter(x=>x!==cid)))})});
   if($('#csave')){const cid=e.slice(2);let col=(p.codes.find(c=>c.id===cid)||{}).color;
     for(const b of P.querySelectorAll('[data-k]'))b.onclick=()=>{col=b.dataset.k;for(const x of P.querySelectorAll('[data-k]'))x.classList.toggle('on',x===b)};
     $('#csave').onclick=()=>{const n=$('#cn').value.trim();if(!n)return;upd(q=>{const c=q.codes.find(c=>c.id===cid);if(c){c.name=n;c.code=$('#cc').value.trim();c.color=col}})}}
@@ -490,6 +498,36 @@ function panelOutputs(P){
   const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
   $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
   $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
+}
+
+/* ---------- Zóna – Číselník: přiřazení položek číselníku k zónám ---------- */
+let CZ=null;
+function viewCodes(id){
+  const v=$('#view');
+  if(!S.admin){v.innerHTML='<p class="wrap">Tato část je jen pro správce.</p>';return}
+  const p=proj(id);if(!p){v.innerHTML=`<p class="wrap">${S.loaded?'Projekt nenalezen.':'Načítám…'}</p>`;return}
+  const W=1000,H=1000*p.h/p.w,z=(p.zones||[]).find(z=>z.id===CZ)||null,codes=p.codes||[];
+  const P=pts=>pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
+  const os=z?outsOf(p,z):[],free=z?codes.filter(c=>!outIds(z).includes(c.id)):[];
+  v.innerHTML=`<div class="edgrid"><div>
+    <div class="row" style="margin-bottom:8px"><button class="btn s" id="cb">← Zpět do Nastavení</button><b class="grow">Zóna – Číselník: ${esc(p.name)}</b></div>
+    <p class="hint">Klikni na zónu v obrázku a přidej jí položky z číselníku. Změny se ukládají hned.</p>
+    <div class="stagewrap"><div class="stage ed"><img src="${esc(p.img)}" alt=""><svg id="csvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${[...p.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(q=>`<polygon data-z="${esc(q.id)}" class="${q.id===CZ?'sel':''}" points="${P(q.pts)}" style="--c:${esc(zcol(p,q))};cursor:pointer"></polygon>`).join('')}
+      ${p.zones.map(q=>{const cx=q.pts.reduce((a,t)=>a+t[0],0)/q.pts.length*W,cy=q.pts.reduce((a,t)=>a+t[1],0)/q.pts.length*H;return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(q.name)}</text>`}).join('')}</svg></div></div>
+  </div><div>
+    <div class="card">${!z?'<h3>Vyber zónu</h3><p class="mut">Klikni na zónu v obrázku nebo v seznamu níže.</p>':`<h3>${esc(z.name)}</h3><p class="mut" style="margin:4px 0 8px">Položky číselníku této zóny</p>
+      <div>${os.map(o=>`<div class="li"><span class="sw" style="background:${esc(o.color)}"></span><span class="grow"><b>${esc(o.name)}</b>${o.code?` <span class="mut">· ${esc(o.code)}</span>`:''}</span><button class="btn s d" data-rmo="${esc(o.id)}">Odebrat</button></div>`).join('')||'<p class="mut">Zatím žádná položka – ťuknutí uloží název zóny.</p>'}</div>
+      <div class="sec"><b style="font-size:14px">Přidat z číselníku</b><div class="row" style="margin-top:8px">${codes.length?(free.length?free.map(c=>`<button class="btn s" data-ado="${esc(c.id)}"><span class="sw" style="background:${esc(c.color)}"></span>+ ${esc(c.name)}</button>`).join(''):'<span class="mut">Všechny položky číselníku už jsou přiřazené.</span>'):'<span class="mut">Číselník je prázdný – položky přidáš v Nastavení → Projekt.</span>'}</div></div>`}</div>
+    <div class="card" style="margin-top:14px"><h3>Všechny zóny</h3><div class="zl">${p.zones.map(q=>{const qs=outsOf(p,q);return `<button data-cz="${esc(q.id)}" class="${q.id===CZ?'on':''}"><span class="sw" style="background:${esc(zcol(p,q))}"></span><span class="grow">${esc(q.name)}</span><span class="mut">${qs.length?qs.map(o=>esc(o.name)).join(', '):'—'}</span></button>`}).join('')||'<p class="mut">Projekt zatím nemá zóny – nakresli je v Kreslit a upravit zóny.</p>'}</div></div>
+  </div></div>`;
+  const sel=zid=>{CZ=zid;viewCodes(id)};
+  $('#csvg').onclick=e=>{const pz=e.target.closest('polygon[data-z]');if(pz)sel(pz.dataset.z)};
+  for(const b of $$('[data-cz]'))b.onclick=()=>sel(b.dataset.cz);
+  $('#cb').onclick=()=>{location.hash='projekt';openSet('projekt',id)};
+  const upd=async f=>{const q=JSON.parse(JSON.stringify(proj(id))),zz=q.zones.find(x=>x.id===CZ);if(!zz)return;f(zz);if(await saveProj(q))viewCodes(id)};
+  for(const b of $$('[data-ado]'))b.onclick=()=>upd(zz=>setOuts(zz,[...outIds(zz),b.dataset.ado]));
+  for(const b of $$('[data-rmo]'))b.onclick=()=>upd(zz=>setOuts(zz,outIds(zz).filter(x=>x!==b.dataset.rmo)));
 }
 
 /* ---------- editor zón (celá obrazovka) ---------- */
@@ -569,12 +607,12 @@ function edList(){
     <button class="btn d s" id="zd">Smazat zónu</button></div>`:'';
   if(!z)return;
   $('#zn').oninput=e=>{z.name=e.target.value;edDraw();const g=$(`[data-sel="${CSS.escape(z.id)}"] .grow`);if(g)g.textContent=z.name};
-  $('#zo').onchange=e=>{snap();if(e.target.value)z.out=e.target.value;else delete z.out;edDraw();edList()};
+  $('#zo').onchange=e=>{snap();setOuts(z,e.target.value?[e.target.value,...outIds(z).filter(x=>x!==e.target.value)]:[]);edDraw();edList()};
   $('#zp').oninput=e=>{z.prio=+e.target.value||0;edDraw()};
   $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;if(!s.zones.length)E.tool='draw';edDraw();edList()};
 }
 function addZone(pts){snap();const s=E.sc,free=(s.codes||[]).find(c=>!s.zones.some(z=>z.out===c.id));
-  const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts:pts.map(p=>p.map(v=>+(+v).toFixed(4))),color:COLORS[s.zones.length%8]};if(free)z.out=free.id;
+  const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts:pts.map(p=>p.map(v=>+(+v).toFixed(4))),color:COLORS[s.zones.length%8]};if(free)setOuts(z,[free.id]);
   s.zones.push(z);E.sel=z.id;E.tool='move';E.draft=[];E.tr=null;E.hov=null;E.snapI=-1;edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
 function pathAlong(P,a,b){
   const n=P.length,f=(b-a+n)%n,bk=(a-b+n)%n,out=[];
