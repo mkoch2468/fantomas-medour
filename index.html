@@ -172,7 +172,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.7 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.8 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -415,7 +415,7 @@ $('#set').onclick=e=>{if(e.target.id==='set')closeSet()};
 for(const b of $$('[data-sp]'))b.onclick=()=>{setState.sec=b.dataset.sp;setState.proj=null;setState.edit=null;setState.confirm=null;renderPanel()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ov').classList.contains('open')&&!timer)closeM();else if($('#set').classList.contains('open'))closeSet()}});
 const ro=()=>S.admin?'':'<p class="mut">Úpravy může dělat jen správce (úroveň Editor).</p>';
-function confirmBox(text,yes){return `<div class="card" style="margin:8px 0;border-color:var(--bad)"><p style="margin:0 0 10px">${text}</p><div class="row"><button class="btn s" data-cn>Ne</button><button class="btn s d" data-cy="${esc(yes)}">Odebrat</button></div></div>`}
+function confirmBox(text,yes,lbl='Odebrat'){return `<div class="card" style="margin:8px 0;border-color:var(--bad)"><p style="margin:0 0 10px">${text}</p><div class="row"><button class="btn s" data-cn>Ne</button><button class="btn s d" data-cy="${esc(yes)}">${lbl}</button></div></div>`}
 function renderPanel(){
   for(const b of $$('[data-sp]'))b.classList.toggle('on',b.dataset.sp===setState.sec);
   const P=$('#spanel');
@@ -524,14 +524,24 @@ function panelStorage(P){
   $('#ss').onclick=async()=>{try{await B.put('settings','app',{...S.settings,delay:Math.min(60,Math.max(0,+$('#sd').value||0)),confirm:$('#sc').checked,outside:$('#so').value});toast('Uloženo.')}catch(e){toast('Uložení se nepodařilo.')}};
 }
 /* Výstupy */
+const hasCode=i=>{if(i.zc)return true;const p=proj(i.s);return !!p&&(p.codes||[]).some(c=>c.name===i.zn)};
+function noCode(){let n=0;const docs=[];for(const d of S.recs){const it=d.items||[],keep=it.filter(hasCode);if(keep.length!==it.length){n+=it.length-keep.length;docs.push({d,keep})}}
+  const q=LS.get('fm.queue',[]),qk=q.filter(hasCode);n+=q.length-qk.length;return{n,docs,qk}}
 function panelOutputs(P){
   const rows=filtered(),show=rows.slice(0,100);
   P.innerHTML=`<h3>Výstupy</h3><p class="mut">Záznamy k exportu do Excelu. Grafy najdeš v Přehledech.</p>${filterBar(true)}
   <div class="row" style="margin-bottom:10px"><span class="grow"><b>${rows.length}</b> záznamů</span><button class="btn s p" id="csv">Stáhnout CSV</button><button class="btn s" id="cp">Kopírovat</button><a class="btn s" href="#prehledy" id="tost">Přehledy</a></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Čas</th><th>Osoba</th><th>Projekt</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
   ${show.map(i=>`<tr><td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>'}
-  </tbody></table></div>${rows.length>100?'<p class="mut">Zobrazeno posledních 100, export obsahuje všechny.</p>':''}`;
+  </tbody></table></div>${rows.length>100?'<p class="mut">Zobrazeno posledních 100, export obsahuje všechny.</p>':''}
+  ${S.admin?`<div class="sec"><h3 style="font-size:16px">Údržba dat</h3><p class="mut" style="margin:4px 0 8px">Záznamy bez hodnoty z číselníku (např. „Mimo zónu“ nebo zóna bez položek) za posledních 95 dní: <b>${noCode().n}</b></p>
+   ${setState.confirm==='purge'?confirmBox(`Smazat <b>${noCode().n}</b> záznamů bez hodnoty z číselníku? Smazání nejde vrátit.`,'purge','Smazat'):`<button class="btn s d" id="purge" ${noCode().n?'':'disabled'}>Smazat záznamy bez hodnoty z číselníku</button>`}</div>`:''}`;
   bindFilters(P,renderPanel);
+  if($('#purge'))$('#purge').onclick=()=>{setState.confirm='purge';renderPanel()};
+  if(P.querySelector('[data-cn]'))P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()};
+  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const{n,docs,qk}=noCode();let ok=true;
+    for(const{d,keep}of docs){const{id,...data}=d;try{await B.put('rec',id,{...data,items:keep})}catch(e){ok=false}}
+    LS.set('fm.queue',qk);mine=null;setState.confirm=null;toast(ok?`Smazáno ${n} záznamů.`:'Část záznamů se nepodařilo smazat.');syncUi();renderPanel()};
   $('#tost').onclick=closeSet;
   const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
   $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
