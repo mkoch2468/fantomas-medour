@@ -73,6 +73,10 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .ed circle{fill:#fff;stroke:#151d25;stroke-width:2;vector-effect:non-scaling-stroke;cursor:grab}
 .ed polygon.auto{fill-opacity:.28;stroke-opacity:1;stroke-dasharray:7 4;pointer-events:none}.ed circle.seed{fill:#ffe600}
 #autop{background:var(--acc2);border-radius:12px;padding:10px 12px;margin-bottom:8px}#autop input[type=range]{width:200px;min-height:30px;padding:0;accent-color:var(--acc)}
+.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--acc2);border-radius:12px;padding:8px 10px}.tbar label{font-weight:600;font-size:14px}.tbar .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}.tbar input[type=range]{width:170px;min-height:30px;padding:0;accent-color:var(--acc)}
+.hint{margin:4px 2px 10px;font-size:14px;color:var(--mut)}
+.ed polyline.outl{stroke:#22d3ee;stroke-dasharray:none;stroke-width:2;pointer-events:none}.ed line.rub{stroke:#ffe600;stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:4 4;pointer-events:none}
+.ed circle.dp{fill:#ffe600;stroke:#151d25;pointer-events:none}.ed circle.seed{pointer-events:none}.ed circle.snap{fill:rgba(255,230,0,.25);stroke:#ffe600;stroke-width:2;pointer-events:none}
 .ed polyline{fill:none;stroke:#ffe600;stroke-width:3;vector-effect:non-scaling-stroke;stroke-dasharray:6 4}
 .ed text{font:600 20px "Hanken Grotesk",sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:4px;pointer-events:none}
 .ed img{max-height:calc(100dvh - var(--hh) - 170px)}
@@ -157,7 +161,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.1 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.2 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -396,12 +400,14 @@ function panelProjects(P){
   P.innerHTML=`<h3>Projekt</h3><p class="mut">Každý projekt má název, jeden obrázek se zónami a číselník výstupů.</p>${ro()}
   <div>${ps.map(p=>`<div class="li"><img src="${esc(p.img)}" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="mut">${(p.zones||[]).length} zón · ${(p.codes||[]).length} položek číselníku</span></span>
     ${S.admin?`<button class="btn s" data-op="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>${setState.confirm===p.id?confirmBox(`Odebrat projekt <b>${esc(p.name)}</b>? Zóny a číselník zmizí, uložené záznamy zůstanou.`,p.id):''}`).join('')||'<p class="mut">Zatím žádný projekt.</p>'}</div>
-  ${S.admin?`<div class="sec"><label class="btn p" style="cursor:pointer">+ Nový projekt z obrázku<input type="file" id="nf" accept="image/*" hidden></label><p class="mut" style="font-size:14px">JPG, PNG, WebP nebo SVG. PDF výkres nejdřív ulož jako obrázek.</p></div>`:''}`;
+  ${S.admin?`<div class="sec"><label class="btn p" style="cursor:pointer">+ Nový projekt z obrázku<input type="file" id="nf" accept="image/*" hidden></label><p class="mut" style="font-size:14px">JPG, PNG, WebP nebo SVG. PDF výkres nejdřív ulož jako obrázek.</p></div>
+  <div class="sec"><h3 style="font-size:16px">Editor zón</h3><div class="f"><label for="snp">Velikost kolečka pro uzavření obrazce (poloměr v pixelech obrazovky, 6–60)</label><div class="row"><input id="snp" type="number" min="6" max="60" value="${snapR()}" style="width:110px"><button class="btn s p" id="snps">Uložit</button></div></div></div>`:''}`;
   if(!S.admin)return;
   for(const b of P.querySelectorAll('[data-op]'))b.onclick=()=>{setState.proj=b.dataset.op;setState.edit=null;setState.confirm=null;renderPanel()};
   for(const b of P.querySelectorAll('[data-rm]'))b.onclick=()=>{setState.confirm=b.dataset.rm;renderPanel()};
   P.querySelector('[data-cn]')&&(P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()});
   P.querySelector('[data-cy]')&&(P.querySelector('[data-cy]').onclick=async()=>{try{await B.del('scenes',setState.confirm);setState.confirm=null;toast('Projekt odebrán.');render(true)}catch(e){toast('Odebrání se nepodařilo.')}renderPanel()});
+  $('#snps').onclick=async()=>{const v=Math.min(60,Math.max(6,Math.round(+$('#snp').value||18)));try{await B.put('settings','app',{...S.settings,snap:v});toast('Uloženo: kolečko '+v+' px.')}catch(e){toast('Uložení se nepodařilo.')}};
   $('#nf').onchange=async e=>{const f=e.target.files[0];if(!f)return;const im=await upImage(f);if(!im)return;
     const id='x'+rid(),p={name:f.name.replace(/\.[^.]+$/,'').slice(0,60)||'Nový projekt',...im,zones:[],codes:[],active:true,order:S.scenes.length,ver:0};
     if(await saveProj({id,...p})){toast('Projekt založen.');setState.proj=id;LS.set('fm.last',id);renderPanel()}};
@@ -488,50 +494,72 @@ function panelOutputs(P){
 
 /* ---------- editor zón (celá obrazovka) ---------- */
 let E=null;
+const clamp=v=>Math.min(1,Math.max(0,v));
+const DRAWT=['draw','trace','hv','perp'];
+const snapR=()=>Math.min(60,Math.max(6,+(S.settings.snap||18)));
 function viewEditor(id){
   const v=$('#view');
   if(!S.admin){v.innerHTML='<p class="wrap">Editor je jen pro správce.</p>';return}
   const p=proj(id);if(!p){v.innerHTML=`<p class="wrap">${S.loaded?'Projekt nenalezen.':'Načítám…'}</p>`;return}
-  if(!E||E.id!==id)E={id,sc:JSON.parse(JSON.stringify(p)),tool:'sel',sel:null,draft:[],undo:[]};
+  if(!E||E.id!==id)E={id,sc:JSON.parse(JSON.stringify(p)),tool:(p.zones||[]).length?'move':'draw',sel:null,draft:[],undo:[],seeds:[],auto:null,tr:null,hov:null,snapI:-1};
   const s=E.sc;
   v.innerHTML=`<div class="edgrid"><div>
     <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b><button class="btn p" id="esv">Uložit zóny</button></div>
-    <div class="tools"><button class="btn s" data-t="sel">Vybrat a posunout</button><button class="btn s" data-t="poly">Kreslit mnohoúhelník</button><button class="btn s" data-t="rect">Kreslit obdélník</button><button class="btn s" data-t="auto">Detekovat zónu automaticky</button><button class="btn s" id="fin" hidden>Hotovo</button><button class="btn s" id="und">Zpět o krok</button></div>
-    <p class="mut" id="hint" style="margin:0 0 8px;font-size:14px"></p>
-    <div id="autop" class="row" hidden><label for="atol" style="font-weight:600">Citlivost</label><input type="range" id="atol" min="8" max="90" value="${LS.get('fm.atol',32)}"><span class="mut" id="ainfo"></span><span class="grow"></span><button class="btn s" id="acan">Zrušit návrh</button><button class="btn s p" id="aok" disabled>Použít jako zónu</button></div>
+    <div class="tbar"><button class="btn s" data-t="auto">Detekovat zónu automaticky</button><label for="atol">Citlivost</label><input type="range" id="atol" min="8" max="90" value="${LS.get('fm.atol',32)}"><button class="btn s p" id="aok">Použít zónu</button><button class="btn s" id="acan">Zrušit návrh</button></div>
+    <p class="hint">Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; Citlivost určuje, jak daleko se oblast rozlije (platí i pro nástroj Podle obrysu). Každé další ťuknutí přidá k návrhu další část. <b id="ainfo"></b></p>
+    <div class="tbar"><button class="btn s" data-t="draw">Kreslit</button><button class="btn s" data-t="trace">Podle obrysu</button><button class="btn s" data-t="hv">Vodorovně / Vertikálně</button><button class="btn s" data-t="perp">Kolmo</button><button class="btn s" data-t="move">Posun</button><span class="grow"></span><button class="btn s" id="und" title="Zpět o krok (Ctrl+Z)" aria-label="Zpět o krok">↶</button></div>
+    <p class="hint" id="hint"></p>
     <div class="stagewrap"><div class="stage ed"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
   </div><div><div class="card"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div></div></div>`;
-  $('#eb').onclick=()=>{if(E&&JSON.stringify(E.sc.zones)!==JSON.stringify(proj(id)?.zones)){modal(`<h3>Odejít bez uložení?</h3><p>Změny zón se ztratí.</p><div class="row"><button class="btn" id="mn">Zůstat</button><button class="btn d" id="my">Odejít</button></div>`);$('#mn').onclick=closeM;$('#my').onclick=()=>{closeM();leave()}}else leave()};
+  $('#eb').onclick=()=>{if(E&&(E.draft.length||JSON.stringify(E.sc.zones)!==JSON.stringify(proj(id)?.zones))){modal(`<h3>Odejít bez uložení?</h3><p>Změny zón se ztratí.</p><div class="row"><button class="btn" id="mn">Zůstat</button><button class="btn d" id="my">Odejít</button></div>`);$('#mn').onclick=closeM;$('#my').onclick=()=>{closeM();leave()}}else leave()};
   const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
-  for(const b of $$('[data-t]'))b.onclick=()=>{E.tool=b.dataset.t;E.draft=[];edDraw()};
-  $('#fin').onclick=finishPoly;$('#und').onclick=()=>{const u=E.undo.pop();if(u){s.zones=JSON.parse(u);if(!s.zones.find(z=>z.id===E.sel))E.sel=null;edDraw();edList()}};
+  for(const b of $$('[data-t]'))b.onclick=()=>{const t=b.dataset.t;if(!DRAWT.includes(t)){E.draft=[];E.tr=null}E.tool=t;E.hov=null;E.snapI=-1;edDraw()};
+  $('#und').onclick=undo;
   $('#esv').onclick=async()=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));$('#esv').disabled=true;if(await saveProj(q))toast('Zóny uloženy.');$('#esv').disabled=false};
-  $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.seeds&&E.seeds.length)runAuto()};
+  $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.tool==='auto'&&E.seeds.length)runAuto()};
   $('#acan').onclick=()=>{E.auto=null;E.seeds=[];$('#ainfo').textContent='';edDraw()};
   $('#aok').onclick=()=>{if(!E.auto)return;const pts=E.auto;E.auto=null;E.seeds=[];$('#ainfo').textContent='';addZone(pts)};
   bindEditorPointer();edDraw();edList();
 }
 const snap=()=>{E.undo.push(JSON.stringify(E.sc.zones));if(E.undo.length>60)E.undo.shift()};
+function undo(){
+  if(E.draft.length){E.draft.pop();if(E.tr)E.tr.start=null;E.hov=null;E.snapI=-1;edDraw();return}
+  if(E.seeds.length){E.seeds.pop();if(E.seeds.length)runAuto();else{E.auto=null;$('#ainfo').textContent='';edDraw()}return}
+  const u=E.undo.pop();if(u){E.sc.zones=JSON.parse(u);if(!E.sc.zones.find(z=>z.id===E.sel))E.sel=null;edDraw();edList()}
+}
+function hintText(){
+  const t=E.tool,cl=' Když se přiblížíš k dřívějšímu bodu, objeví se kolem něj kolečko – kliknutím obrazec uzavřeš.';
+  if(t==='auto')return 'Režim automatické detekce – ťukej do objektu na obrázku.';
+  if(t==='move')return 'Klikni na zónu a vyber ji. Táhnutím zónu posuneš, táhnutím bílého bodu změníš její tvar.';
+  if(t==='draw')return 'Klikáním přidáváš body, aplikace je spojuje čarou.'+cl;
+  if(t==='trace')return !E.tr?'Klikni na obrys nebo čáru, kterou chceš sledovat – zvýrazní se modře.':E.tr.start==null?'Klikni na začátek úseku na modrém obrysu. Kliknutím mimo obrys vybereš jiný.':'Klikni na konec úseku – čára povede po obrysu. Další kliknutí pokračují dál.'+cl;
+  if(t==='hv')return 'Další bod se zarovná vodorovně nebo svisle k předchozímu, podle toho, kam míříš.'+cl;
+  if(t==='perp')return 'Další bod povede čáru kolmo na předchozí úsek.'+cl;
+  return '';
+}
 function edDraw(){
   const s=E.sc,W=1000,H=1000*s.h/s.w,svg=$('#esvg');if(!svg)return;
-  for(const b of $$('[data-t]'))b.classList.toggle('on',b.dataset.t===E.tool);
-  $('#fin').hidden=E.tool!=='poly';
-  $('#hint').textContent={sel:'Ťukni na zónu a vyber ji. Táhnutím posuneš zónu, táhnutím bílého bodu změníš tvar.',poly:'Ťukej body obrysu. Uzavřeš ťuknutím na první bod nebo tlačítkem Hotovo.',rect:'Táhni přes oblast, kterou má zóna pokrývat.',auto:'Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; posuvníkem Citlivost určíš, jak daleko se oblast rozlije. Každé další ťuknutí přidá k návrhu další část (např. kapotu nebo okna). Znovu začneš tlačítkem Zrušit návrh.'}[E.tool];
-  $('#autop').hidden=E.tool!=='auto';$('#aok').disabled=!E.auto;
-  const P=z=>z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
-  let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
+  const n=E.draft.length,svgW=svg.getBoundingClientRect().width||1000;
+  for(const b of $$('[data-t]')){const t=b.dataset.t;b.classList.toggle('on',t===E.tool);b.disabled=(t==='hv'&&n<1)||(t==='perp'&&n<2)||(t==='move'&&!s.zones.length)}
+  $('#aok').disabled=!(E.tool==='auto'&&E.auto);$('#acan').disabled=!(E.seeds.length||E.auto);
+  $('#hint').textContent=hintText();
+  const P=pts=>pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
+  let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z.pts)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
   h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;const o=outOf(s,z);return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}${o?' → '+esc(o.name):''}</text>`}).join('');
   const z=s.zones.find(z=>z.id===E.sel);
-  if(z&&E.tool==='sel')h+=z.pts.map(([x,y],i)=>`<circle data-v="${i}" cx="${x*W}" cy="${y*H}" r="${W/90}"></circle>`).join('');
-  if(E.tool==='auto'&&E.auto)h+=`<polygon class="auto" points="${E.auto.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:#ffe600"></polygon>`;
-  if(E.tool==='auto'&&E.seeds)h+=E.seeds.map(([x,y])=>`<circle class="seed" cx="${x*W}" cy="${y*H}" r="${W/110}"></circle>`).join('');
-  if(E.draft.length)h+=`<polyline points="${E.draft.map(([x,y])=>`${x*W},${y*H}`).join(' ')}"></polyline>`+E.draft.map(([x,y],i)=>`<circle cx="${x*W}" cy="${y*H}" r="${W/(i?140:80)}"></circle>`).join('');
+  if(z&&E.tool==='move')h+=z.pts.map(([x,y],i)=>`<circle data-v="${i}" cx="${x*W}" cy="${y*H}" r="${W/90}"></circle>`).join('');
+  if(E.auto)h+=`<polygon class="auto" points="${P(E.auto)}" style="--c:#ffe600"></polygon>`;
+  h+=E.seeds.map(([x,y])=>`<circle class="seed" cx="${x*W}" cy="${y*H}" r="${W/110}"></circle>`).join('');
+  if(E.tr&&E.tool==='trace')h+=`<polyline class="outl" points="${P(E.tr.out.concat([E.tr.out[0]]))}"></polyline>`+(E.tr.start!=null?`<circle class="dp" cx="${E.tr.out[E.tr.start][0]*W}" cy="${E.tr.out[E.tr.start][1]*H}" r="${W/120}"></circle>`:'');
+  if(n){h+=`<polyline points="${P(E.draft)}"></polyline>`+E.draft.map(([x,y],i)=>`<circle class="dp" cx="${x*W}" cy="${y*H}" r="${W/(i?150:100)}"></circle>`).join('');
+    if(E.hov&&E.snapI<0&&E.tool!=='trace'){const[lx,ly]=E.draft[n-1];h+=`<line class="rub" x1="${lx*W}" y1="${ly*H}" x2="${E.hov[0]*W}" y2="${E.hov[1]*H}"></line>`}}
+  if(E.snapI>=0){const[x,y]=E.draft[E.snapI];h+=`<circle class="snap" cx="${x*W}" cy="${y*H}" r="${snapR()/svgW*W}"></circle>`}
   svg.innerHTML=h;
 }
 function edList(){
   const s=E.sc;
-  $('#zl').innerHTML=s.zones.map(z=>{const o=outOf(s,z);return `<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(zcol(s,z))}"></span><span class="grow">${esc(z.name)}</span><span class="mut">${o?esc(o.name):'—'}</span></button>`}).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástrojem vlevo.</p>';
-  for(const b of $$('[data-sel]'))b.onclick=()=>{E.sel=b.dataset.sel;E.tool='sel';edDraw();edList()};
+  $('#zl').innerHTML=s.zones.map(z=>{const o=outOf(s,z);return `<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(zcol(s,z))}"></span><span class="grow">${esc(z.name)}</span><span class="mut">${o?esc(o.name):'—'}</span></button>`}).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástroji vlevo.</p>';
+  for(const b of $$('[data-sel]'))b.onclick=()=>{E.sel=b.dataset.sel;E.tool='move';E.draft=[];E.tr=null;edDraw();edList()};
   const z=s.zones.find(z=>z.id===E.sel);
   $('#zf').innerHTML=z?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px">
     <div class="f"><label for="zn">Název zóny</label><input id="zn" value="${esc(z.name)}" maxlength="60"></div>
@@ -543,12 +571,27 @@ function edList(){
   $('#zn').oninput=e=>{z.name=e.target.value;edDraw();const g=$(`[data-sel="${CSS.escape(z.id)}"] .grow`);if(g)g.textContent=z.name};
   $('#zo').onchange=e=>{snap();if(e.target.value)z.out=e.target.value;else delete z.out;edDraw();edList()};
   $('#zp').oninput=e=>{z.prio=+e.target.value||0;edDraw()};
-  $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;edDraw();edList()};
+  $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;if(!s.zones.length)E.tool='draw';edDraw();edList()};
 }
 function addZone(pts){snap();const s=E.sc,free=(s.codes||[]).find(c=>!s.zones.some(z=>z.out===c.id));
-  const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts,color:COLORS[s.zones.length%8]};if(free)z.out=free.id;
-  s.zones.push(z);E.sel=z.id;E.tool='sel';E.draft=[];edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
-function finishPoly(){if(E.draft.length>=3)addZone(E.draft.map(p=>p.map(v=>+v.toFixed(4))));else toast('Mnohoúhelník potřebuje aspoň 3 body.')}
+  const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts:pts.map(p=>p.map(v=>+(+v).toFixed(4))),color:COLORS[s.zones.length%8]};if(free)z.out=free.id;
+  s.zones.push(z);E.sel=z.id;E.tool='move';E.draft=[];E.tr=null;E.hov=null;E.snapI=-1;edDraw();edList();setTimeout(()=>$('#zn')?.select(),0)}
+function pathAlong(P,a,b){
+  const n=P.length,f=(b-a+n)%n,bk=(a-b+n)%n,out=[];
+  if(f<=bk)for(let k=0;k<=f;k++)out.push(P[(a+k)%n]);else for(let k=0;k<=bk;k++)out.push(P[(a-k+n)%n]);
+  const r=E.sc.h/E.sc.w;return simplify(out.map(([x,y])=>[x*1000,y*1000*r,x,y]),1.5).map(p=>[p[2],p[3]]);
+}
+async function traceClick(x,y,r){
+  if(E.tr){let bi=-1,bd=1e9;E.tr.out.forEach(([px,py],i)=>{const d=Math.hypot((px-x)*r.width,(py-y)*r.height);if(d<bd){bd=d;bi=i}});
+    if(bd<=Math.max(14,snapR())){
+      if(E.tr.start==null){E.tr.start=bi;E.draft.push(E.tr.out[bi]);edDraw();return}
+      E.draft.push(...pathAlong(E.tr.out,E.tr.start,bi).slice(1));E.tr.start=bi;edDraw();return}}
+  try{const A=await autoImage(E.sc.img),{m}=detectMask(A,[[x,y]],+$('#atol').value);let P=traceMask(m,A.w,A.h);
+    if(P.length<8){toast('Obrys se nepodařilo najít – zkus jinou Citlivost.');return}
+    const st=Math.max(1,Math.ceil(P.length/900));P=P.filter((_,k)=>k%st===0);
+    E.tr={out:P.map(([px,py])=>[+((px+.5)/A.w).toFixed(4),+((py+.5)/A.h).toFixed(4)]),start:null};edDraw();
+  }catch(err){toast('Tento obrázek nejde automaticky zpracovat.')}
+}
 
 /* ---------- automatická detekce zóny (výběr podobných barev od ťuknutého bodu) ---------- */
 let AIMG=null,autoBusy=false,autoAgain=false;
@@ -617,30 +660,41 @@ async function runAuto(){
 }
 function bindEditorPointer(){
   const svg=$('#esvg');let drag=null;
-  const pos=e=>{const r=svg.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),r]};
+  const pos=e=>{const r=svg.getBoundingClientRect();return[clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height),r]};
+  const snapAt=(x,y,r)=>{const n=E.draft.length;if(n<3)return -1;let best=-1,bd=snapR();
+    for(let i=0;i<=n-3;i++){const[px,py]=E.draft[i],d=Math.hypot((px-x)*r.width,(py-y)*r.height);if(d<=bd){bd=d;best=i}}return best};
+  const constrain=(x,y,r)=>{const n=E.draft.length;if(!n)return[x,y];const[lx,ly]=E.draft[n-1];
+    if(E.tool==='hv'){const dx=(x-lx)*r.width,dy=(y-ly)*r.height;return Math.abs(dx)>=Math.abs(dy)?[x,ly]:[lx,y]}
+    if(E.tool==='perp'&&n>=2){const[ax,ay]=E.draft[n-2],ux=-(ly-ay)*r.height,uy=(lx-ax)*r.width,L=ux*ux+uy*uy||1,t=((x-lx)*r.width*ux+(y-ly)*r.height*uy)/L;return[clamp(lx+t*ux/r.width),clamp(ly+t*uy/r.height)]}
+    return[x,y]};
+  const closeAt=i=>{const pts=E.draft.slice(i);addZone(pts)};
   svg.onpointerdown=e=>{const[x,y,r]=pos(e),s=E.sc;e.preventDefault();
-    if(E.tool==='poly'){if(E.draft.length>=3){const[fx,fy]=E.draft[0];if(Math.hypot((fx-x)*r.width,(fy-y)*r.height)<16){finishPoly();return}}E.draft.push([x,y]);edDraw();return}
-    if(E.tool==='auto'){(E.seeds=E.seeds||[]).push([x,y]);runAuto();return}
-    if(E.tool==='rect'){drag={k:'rect',x0:x,y0:y};E.draft=[[x,y],[x,y]];svg.setPointerCapture(e.pointerId);edDraw();return}
+    if(E.tool==='auto'){E.seeds.push([x,y]);runAuto();return}
+    if(DRAWT.includes(E.tool)){const si=snapAt(x,y,r);if(si>=0){closeAt(si);return}
+      if(E.tool==='trace'){traceClick(x,y,r);return}
+      const p=constrain(x,y,r);E.draft.push([+p[0].toFixed(4),+p[1].toFixed(4)]);E.hov=null;edDraw();return}
     const v=e.target.closest('circle[data-v]'),pz=e.target.closest('polygon[data-z]');
     if(v){snap();drag={k:'v',i:+v.dataset.v};svg.setPointerCapture(e.pointerId);return}
     if(pz){E.sel=pz.dataset.z;snap();drag={k:'m',x0:x,y0:y,orig:JSON.parse(JSON.stringify(s.zones.find(z=>z.id===E.sel).pts))};svg.setPointerCapture(e.pointerId);edDraw();edList();return}
     E.sel=null;edDraw();edList()};
-  svg.onpointermove=e=>{if(!drag)return;const[x,y]=pos(e),z=E.sc.zones.find(z=>z.id===E.sel);
-    if(drag.k==='rect'){const{x0,y0}=drag;E.draft=[[x0,y0],[x,y0],[x,y],[x0,y],[x0,y0]];edDraw();return}
-    if(!z)return;if(drag.k==='v')z.pts[drag.i]=[+x.toFixed(4),+y.toFixed(4)];
-    if(drag.k==='m'){const dx=x-drag.x0,dy=y-drag.y0;z.pts=drag.orig.map(([a,b])=>[+Math.min(1,Math.max(0,a+dx)).toFixed(4),+Math.min(1,Math.max(0,b+dy)).toFixed(4)])}
-    edDraw()};
-  svg.onpointerup=svg.onpointercancel=e=>{
-    if(drag&&drag.k==='rect'){const[x,y]=pos(e),{x0,y0}=drag;drag=null;E.draft=[];
-      if(Math.abs(x-x0)>.01&&Math.abs(y-y0)>.01){const a=Math.min(x,x0),b=Math.min(y,y0),c=Math.max(x,x0),d=Math.max(y,y0);addZone([[a,b],[c,b],[c,d],[a,d]].map(p=>p.map(v=>+v.toFixed(4))))}else edDraw();return}
+  svg.onpointermove=e=>{const[x,y,r]=pos(e);
+    if(drag){const z=E.sc.zones.find(z=>z.id===E.sel);if(!z)return;
+      if(drag.k==='v')z.pts[drag.i]=[+x.toFixed(4),+y.toFixed(4)];
+      if(drag.k==='m'){const dx=x-drag.x0,dy=y-drag.y0;z.pts=drag.orig.map(([a,b])=>[+clamp(a+dx).toFixed(4),+clamp(b+dy).toFixed(4)])}
+      edDraw();return}
+    if(!DRAWT.includes(E.tool)||e.pointerType==='touch'&&!e.pressure)return;
+    const si=snapAt(x,y,r),hv=constrain(x,y,r);
+    if(si!==E.snapI||!E.hov||Math.abs(hv[0]-E.hov[0])+Math.abs(hv[1]-E.hov[1])>.001){E.snapI=si;E.hov=hv;edDraw()}};
+  svg.onpointerleave=()=>{if(E.hov||E.snapI>=0){E.hov=null;E.snapI=-1;edDraw()}};
+  svg.onpointerup=svg.onpointercancel=()=>{
     if(drag&&drag.k==='m'&&JSON.stringify(drag.orig)===JSON.stringify(E.sc.zones.find(z=>z.id===E.sel)?.pts))E.undo.pop();
     drag=null};
 }
 document.addEventListener('keydown',e=>{if(!route().startsWith('editor-')||!E||e.target.matches('input,select'))return;
-  if(e.key==='Escape'){E.draft=[];edDraw()}if(e.key==='Enter'&&E.tool==='poly')finishPoly();
-  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#und').click()}
-  if((e.key==='Delete'||e.key==='Backspace')&&E.sel)$('#zd')?.click()});
+  if(e.key==='Escape'){E.draft=[];E.tr=null;E.hov=null;E.snapI=-1;edDraw()}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
+  else if(e.key==='Backspace'&&E.draft.length){e.preventDefault();undo()}
+  else if((e.key==='Delete'||e.key==='Backspace')&&E.sel&&E.tool==='move')$('#zd')?.click()});
 
 /* ---------- start ---------- */
 async function init(){
