@@ -174,14 +174,22 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.4 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.5 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
-const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
+const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
 let dev=LS.get('fm.dev',null);if(!dev){dev='d'+rid();LS.set('fm.dev',dev)}
 new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('#hdr').offsetHeight+'px')).observe($('#hdr'));
 
-/* ---------- úložiště ---------- */
+/* ---------- úložiště: konektory ----------
+   Každé úložiště má stejné rozhraní: sub, subDoc, subRecs, put, del, allRecs, range,
+   addItems (uložit záznamy), delItems (smazat záznamy), anonymize (právo na výmaz).
+   claude + local: záznamy v dokumentech „den + zařízení“; rest, excel, sheets: jeden řádek = jeden záznam. */
+const ANON={p:'anon',pn:'Anonymní'};
+const STORES={claude:'Sdílená databáze na Claude',local:'Jen toto zařízení',rest:'SQL databáze přes REST API',excel:'Excel v OneDrive / SharePointu',sheets:'Google Sheets'};
+if(window.__fmMock)STORES.mock='Test (v paměti)';
+const loginErr=m=>Object.assign(new Error(m||'Je potřeba se přihlásit.'),{login:true});
+const loadScript=src=>new Promise((ok,ko)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('Nepodařilo se načíst '+src));document.head.appendChild(s)});
 function localBackend(){
   const K='fm.local';let st=LS.get(K,{scenes:{},people:{},settings:{},rec:{}});const subs=[];
   if(!st.seeded&&location.protocol.startsWith('http')&&!/claude/.test(location.hostname)){st.seeded=3;st.scenes['demo-auta']={"name": "Auta na nábřeží", "img": "demo/auta.jpg", "w": 2000, "h": 1500, "active": true, "order": 0, "ver": 1, "codes": [{"id": "cF", "name": "Fantomas", "code": "F", "color": "#e5484d"}, {"id": "cM", "name": "Medour", "code": "M", "color": "#3fb6a8"}], "zones": [{"id": "zfantomas", "name": "Citroën", "out": "cF", "color": "#e5484d", "prio": 2, "pts": [[0.1344, 0.5167], [0.15, 0.4667], [0.2, 0.4417], [0.205, 0.3792], [0.2375, 0.3542], [0.2938, 0.3375], [0.4, 0.3333], [0.5125, 0.3417], [0.5656, 0.3667], [0.6094, 0.4458], [0.6562, 0.4833], [0.75, 0.5083], [0.875, 0.5583], [0.9375, 0.6167], [0.9812, 0.6917], [1.0, 0.75], [1.0, 0.8833], [0.975, 0.925], [0.9625, 0.9583], [0.925, 0.975], [0.6875, 0.9333], [0.6375, 0.9083], [0.6281, 0.9583], [0.5875, 0.9958], [0.5125, 0.9875], [0.4875, 0.925], [0.4625, 0.8125], [0.4062, 0.7792], [0.2625, 0.6667], [0.2, 0.6208], [0.1625, 0.6], [0.1406, 0.5667]]}, {"id": "zmedour", "name": "Mercedes", "out": "cM", "color": "#3fb6a8", "prio": 1, "pts": [[0.0, 0.2792], [0.0156, 0.265], [0.0437, 0.2583], [0.15, 0.2642], [0.1688, 0.2833], [0.1875, 0.3292], [0.2094, 0.35], [0.2175, 0.375], [0.2094, 0.4167], [0.1938, 0.4333], [0.175, 0.4392], [0.0938, 0.4433], [0.0656, 0.4667], [0.0406, 0.4683], [0.0281, 0.4375], [0.0187, 0.4167], [0.0, 0.4208]]}]};st.people.michael={name:'Michael',active:true};LS.set(K,st)}
@@ -213,19 +221,172 @@ function dbBackend(db){
     async range(a,b){return map(await db.collection('rec').where('date','>=',a).where('date','<=',b).get())}
   };
 }
+/* záznamy v dokumentech „den + zařízení“ (max. 900 záznamů v dokumentu) */
+function docRecords(b){
+  let mine=null;
+  const load=async()=>{const d=today(),docs=await b.mine(d),top=docs.sort((x,y)=>(y.n||0)-(x.n||0))[0];
+    mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]}};
+  const strip=i=>{const{device,date,...r}=i;return r};
+  b.addItems=async list=>{
+    const groups={};for(const i of list){const k=String(i.t).slice(0,10)+'|'+(i.device||dev);(groups[k]=groups[k]||[]).push(strip(i))}
+    for(const[k,q]of Object.entries(groups)){const[date,device]=k.split('|');
+      if(date===today()&&device===dev){if(!mine||mine.date!==today())await load();
+        let items=mine.items.concat(q),id=mine.id,n=mine.n;if(items.length>900){n++;id=`${mine.date}_${dev}_${n}`;items=q.slice()}
+        await b.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items}}
+      else for(let a=0;a<q.length;a+=900)await b.put('rec',`${date}_${device}_m${rid()}`,{date,device,n:0,items:q.slice(a,a+900)})}
+  };
+  b.delItems=async ids=>{const del=new Set(ids);let n=0,bad=0;
+    for(const d of await b.allRecs()){const it=d.items||[],keep=it.filter(i=>!del.has(i.id));if(keep.length===it.length)continue;
+      const{id,...data}=d;try{await b.put('rec',id,{...data,items:keep});n+=it.length-keep.length}catch(e){bad++}}
+    mine=null;if(bad)throw Object.assign(new Error('Část záznamů se nepodařilo smazat.'),{n});return n};
+  b.anonymize=async pid=>{let n=0;
+    for(const d of await b.allRecs()){const it=d.items||[];if(!it.some(i=>i.p===pid))continue;
+      const items=it.map(i=>i.p===pid?(n++,{...i,...ANON}):i),{id,...data}=d;await b.put('rec',id,{...data,items})}
+    mine=null;return n};
+  return b;
+}
+/* řádková úložiště (REST, Excel, Sheets): změny se načítají každých 15 s a po každém zápisu */
+function polled(c){
+  const subs=[];let timer=null;
+  const refresh=()=>Promise.all(subs.map(f=>f().catch(()=>{S.err=true;syncUi()})));
+  const watch=(load,cb)=>{let last=null;const f=async()=>{const v=await load(),j=JSON.stringify(v);if(j!==last){last=j;cb(v)}};subs.push(f);f().catch(()=>{S.err=true;syncUi()});if(!timer)timer=setInterval(refresh,15000)};
+  const group=rs=>{const m={};for(const r of rs){const k=r.date+'_'+(r.device||'');(m[k]=m[k]||{id:k,date:r.date,device:r.device,items:[]}).items.push(r)}return Object.values(m)};
+  return{
+    remote:true,start:c.start||(async()=>{}),test:c.test,setup:c.setup,upload:c.upload,fetchFile:c.fetchFile,
+    sub(col,cb){watch(()=>c.getDocs(col),cb)},
+    subDoc(p,cb){const[col,id]=p.split('/');watch(async()=>{const d=(await c.getDocs(col)).find(x=>x.id===id);if(!d)return{};const{id:_,...r}=d;return r},cb)},
+    subRecs(from,cb){watch(async()=>group(await c.getRecords(from,'9999-12-31')),cb)},
+    async put(col,id,d){await c.putDoc(col,id,d);refresh()},
+    async del(col,id){await c.delDoc(col,id);refresh()},
+    async allRecs(){return group(await c.getRecords('0000-01-01','9999-12-31'))},
+    async range(a,b){return group(await c.getRecords(a,b))},
+    async addItems(q){await c.addRecords(q.map(i=>({...i,device:i.device||dev,date:String(i.t).slice(0,10)})));refresh()},
+    async delItems(ids){const n=await c.deleteRecords(ids);refresh();return n},
+    async anonymize(pid){const n=await c.anonymize(pid,ANON.p,ANON.pn);refresh();return n}
+  };
+}
+/* --- REST API (SQL databáze přes server ze složky server/) --- */
+function restConn(o){
+  const base=String(o.url||'').trim().replace(/\/+$/,''),auth=o.key?{Authorization:'Bearer '+o.key}:{};
+  if(!/^https?:\/\//.test(base))throw new Error('Zadej adresu API začínající https://');
+  const call=async(m,p,body)=>{let r;try{r=await fetch(base+p,{method:m,headers:{'Content-Type':'application/json',...auth},body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw new Error('Server API neodpovídá ('+base+').')}
+    if(r.status===401)throw new Error('Server odmítl klíč API.');if(!r.ok)throw new Error('Chyba serveru API: '+r.status);return r.status===204?null:r.json()};
+  return{
+    test:()=>call('GET','/api/health'),setup:()=>call('POST','/api/setup',{}),
+    getDocs:col=>call('GET','/api/docs/'+col),
+    putDoc:(col,id,d)=>call('PUT',`/api/docs/${col}/${encodeURIComponent(id)}`,d),
+    delDoc:(col,id)=>call('DELETE',`/api/docs/${col}/${encodeURIComponent(id)}`),
+    getRecords:(a,b)=>call('GET',`/api/records?from=${a}&to=${b}`),
+    addRecords:rs=>rs.length?call('POST','/api/records',rs):null,
+    deleteRecords:async ids=>(await call('POST','/api/records/delete',{ids})).n,
+    anonymize:async(pid,p,pn)=>(await call('POST','/api/records/anonymize',{person:pid,p,pn})).n,
+    async upload(blob){const r=await fetch(base+'/api/files',{method:'POST',headers:{'Content-Type':blob.type||'image/jpeg',...auth},body:blob});if(!r.ok)throw new Error('Nahrání obrázku selhalo: '+r.status);return base+(await r.json()).url}
+  };
+}
+/* --- tabulková úložiště: list Data (projekty, osoby, nastavení) a list Zaznamy (jeden řádek = jeden záznam) --- */
+const RCOLS=['id','cas','datum','hodina','osoba_id','osoba','projekt_id','projekt','zona_id','zona','vystup','kod','x','y','stav','zarizeni','verze','skupina'];
+const toRow=i=>[i.id,i.t,String(i.t).slice(0,10),+String(i.t).slice(11,13),i.p,i.pn,i.s,i.sn,i.z||'',i.zz||'',i.zn||'',i.zc||'',+i.x,+i.y,i.st||'ok',i.device||dev,+i.v||1,i.g||''];
+const fromRow=r=>{const s=k=>String(r[k]??'');return{id:s(0),t:s(1),date:s(1).slice(0,10),p:s(4),pn:s(5),s:s(6),sn:s(7),z:s(8)||null,zz:s(9),zn:s(10),zc:s(11),c:'',x:+r[12]||0,y:+r[13]||0,st:s(14)||'ok',device:s(15),v:+r[16]||1,g:s(17)}};
+function sheetConn(E){
+  const DH=['kolekce','id','data','zmeneno'];let memo=null;
+  const docs=()=>{if(memo&&Date.now()-memo.t<2000)return memo.p;const p=E.read('Data').then(v=>v.map((r,i)=>({i,col:String(r[0]??''),id:String(r[1]??''),data:r[2]})).filter(r=>r.col));memo={t:Date.now(),p};p.catch(()=>memo=null);return p};
+  const w=async f=>{memo=null;const r=await f();memo=null;return r};
+  return{
+    start:E.start,upload:E.upload,fetchFile:E.fetchFile,
+    async test(){await E.start(true);return E.info()},
+    async setup(){await E.start(true);await E.ensure('Data',DH);await E.ensure('Zaznamy',RCOLS);memo=null},
+    async getDocs(col){return(await docs()).filter(d=>d.col===col).map(d=>{try{return{id:d.id,...JSON.parse(d.data)}}catch(e){return null}}).filter(Boolean)},
+    putDoc:(col,id,d)=>w(async()=>{const ex=(await E.read('Data')).findIndex(r=>String(r[0])===col&&String(r[1])===id),row=[col,id,JSON.stringify(d),nowIso()];if(ex>=0)await E.update('Data',ex,row);else await E.append('Data',[row])}),
+    delDoc:(col,id)=>w(async()=>{const ix=(await E.read('Data')).map((r,i)=>String(r[0])===col&&String(r[1])===id?i:-1).filter(i=>i>=0);await E.delRows('Data',ix)}),
+    async getRecords(a,b){return(await E.read('Zaznamy')).filter(r=>r[0]).map(fromRow).filter(r=>r.date>=a&&r.date<=b)},
+    async addRecords(rs){if(!rs.length)return;const have=new Set((await E.read('Zaznamy')).map(r=>String(r[0])));const nw=rs.filter(i=>!have.has(i.id));if(nw.length)await E.append('Zaznamy',nw.map(toRow))},
+    async deleteRecords(ids){const s=new Set(ids),ix=(await E.read('Zaznamy')).map((r,i)=>s.has(String(r[0]))?i:-1).filter(i=>i>=0);await E.delRows('Zaznamy',ix);return ix.length},
+    async anonymize(pid,p,pn){const rows=await E.read('Zaznamy');let n=0;for(let i=0;i<rows.length;i++)if(String(rows[i][4])===pid){const r=[...rows[i]];r[4]=p;r[5]=pn;await E.update('Zaznamy',i,r);n++}return n}
+  };
+}
+const colL=n=>{let s='';n++;while(n){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-m-1)/26|0}return s};
+/* Excel v OneDrive / SharePointu přes Microsoft Graph (přihlášení firemním účtem Microsoft 365) */
+function excelEngine(o){
+  if(!o.client)throw new Error('Zadej ID aplikace (client ID) z Microsoft Entra.');if(!o.file)throw new Error('Zadej cestu k souboru nebo odkaz na něj.');
+  const scopes=['Files.ReadWrite','Sites.ReadWrite.All'];let app=null,tok=null,tokT=0,wb=null,drive=null,folder=null;
+  const msal=async()=>{if(app)return app;await loadScript('https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js');
+    app=new window.msal.PublicClientApplication({auth:{clientId:o.client,authority:'https://login.microsoftonline.com/'+(o.tenant||'organizations'),redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+    if(app.initialize)await app.initialize();return app};
+  const token=async interactive=>{if(tok&&Date.now()-tokT<45*60000)return tok;const a=await msal();let acc=a.getAllAccounts()[0];
+    try{if(acc){tok=(await a.acquireTokenSilent({scopes,account:acc})).accessToken;tokT=Date.now();return tok}}catch(e){}
+    if(!interactive)throw loginErr('Přihlas se účtem Microsoft 365.');
+    acc=(await a.loginPopup({scopes})).account;tok=(await a.acquireTokenSilent({scopes,account:acc})).accessToken;tokT=Date.now();return tok};
+  const g=async(m,url,body,raw)=>{const t=await token(false);const r=await fetch(url.startsWith('http')?url:'https://graph.microsoft.com/v1.0'+url,{method:m,headers:{Authorization:'Bearer '+t,...(raw?{'Content-Type':raw.type||'application/octet-stream'}:{'Content-Type':'application/json'})},body:raw||(body===undefined?undefined:JSON.stringify(body))});
+    if(r.status===401){tok=null;throw loginErr('Přihlášení k Microsoft 365 vypršelo.')}
+    if(!r.ok){const tx=await r.text().catch(()=>'');throw Object.assign(new Error('Microsoft 365: '+r.status+' '+tx.slice(0,160)),{status:r.status})}
+    return r.status===204?null:(r.headers.get('content-type')||'').includes('json')?r.json():r};
+  const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/=+$/,'').replace(/\//g,'_').replace(/\+/g,'-');
+  const T=n=>`${wb}/tables('t${n}')`;
+  return{
+    async start(interactive){await token(interactive);if(wb)return;
+      const f=String(o.file).trim(),it=/^https?:/.test(f)?await g('GET',`/shares/u!${b64u(f)}/driveItem`):await g('GET',`/me/drive/root:/${f.replace(/^\/+/,'').split('/').map(encodeURIComponent).join('/')}`);
+      drive=it.parentReference.driveId;folder=it.parentReference.id;wb=`/drives/${drive}/items/${it.id}/workbook`},
+    async info(){const t=await g('GET',`${wb}/tables?$select=name`);return{ok:true,tables:t.value.map(x=>x.name)}},
+    async ensure(n,head){const t=await g('GET',`${wb}/tables?$select=name`);if(t.value.some(x=>x.name==='t'+n))return;
+      try{await g('POST',`${wb}/worksheets/add`,{name:n})}catch(e){if(e.status!==400&&e.status!==409)throw e}
+      const adr=`A1:${colL(head.length-1)}1`;await g('PATCH',`${wb}/worksheets('${n}')/range(address='${adr}')`,{values:[head]});
+      const tb=await g('POST',`${wb}/worksheets('${n}')/tables/add`,{address:`${n}!${adr}`,hasHeaders:true});await g('PATCH',`${wb}/tables('${tb.id}')`,{name:'t'+n})},
+    async read(n){const r=await g('GET',`${T(n)}/dataBodyRange?$select=values`);return r.values||[]},
+    update:(n,i,row)=>g('PATCH',`${T(n)}/rows/itemAt(index=${i})`,{values:[row]}),
+    append:(n,rows)=>g('POST',`${T(n)}/rows/add`,{index:null,values:rows}),
+    async delRows(n,ix){for(const i of[...ix].sort((a,b)=>b-a))await g('DELETE',`${T(n)}/rows/itemAt(index=${i})`)},
+    async upload(blob){const it=await g('PUT',`/drives/${drive}/items/${folder}:/fantomas-obrazky/${rid()}.jpg:/content`,undefined,blob);return `graph:${drive}/${it.id}`},
+    async fetchFile(ref){const[d,id]=ref.slice(6).split('/');return(await g('GET',`/drives/${d}/items/${id}/content`,undefined)).blob()}
+  };
+}
+/* Google Sheets přes Google Sheets API (přihlášení účtem Google) */
+function googleEngine(o){
+  if(!o.client)throw new Error('Zadej ID klienta Google OAuth.');const sid=String(o.sheet||'').trim().replace(/^.*\/d\/([^/]+).*$/,'$1');if(!sid)throw new Error('Zadej ID tabulky Google nebo odkaz na ni.');
+  const SC='https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file',KEY='fm.gtok.'+sid;let tc=null,meta=null;
+  const token=async interactive=>{const c=JSON.parse(sessionStorage.getItem(KEY)||'null');if(c&&c.exp>Date.now()+60000)return c.t;
+    if(!interactive)throw loginErr('Přihlas se účtem Google.');await loadScript('https://accounts.google.com/gsi/client');
+    return new Promise((ok,ko)=>{tc=window.google.accounts.oauth2.initTokenClient({client_id:o.client,scope:SC,callback:r=>{if(r.error)return ko(new Error('Google: '+r.error));sessionStorage.setItem(KEY,JSON.stringify({t:r.access_token,exp:Date.now()+r.expires_in*1000}));ok(r.access_token)},error_callback:e=>ko(new Error('Přihlášení Google se nepodařilo.'))});tc.requestAccessToken()})};
+  const base='https://sheets.googleapis.com/v4/spreadsheets/'+sid;
+  const g=async(m,url,body,raw)=>{const t=await token(false);const r=await fetch(url,{method:m,headers:{Authorization:'Bearer '+t,'Content-Type':raw?raw.type:'application/json'},body:raw||(body===undefined?undefined:JSON.stringify(body))});
+    if(r.status===401){sessionStorage.removeItem(KEY);throw loginErr('Přihlášení Google vypršelo.')}if(!r.ok)throw new Error('Google: '+r.status+' '+(await r.text().catch(()=>'')).slice(0,160));return(r.headers.get('content-type')||'').includes('json')?r.json():r};
+  const sheets=async()=>{meta=(await g('GET',base+'?fields=sheets.properties(sheetId,title)')).sheets.map(s=>s.properties);return meta};
+  const id=async n=>{const s=(meta||await sheets()).find(x=>x.title===n)||(await sheets()).find(x=>x.title===n);if(!s)throw new Error('V tabulce chybí list '+n+' – klikni na Vytvořit strukturu.');return s.sheetId};
+  return{
+    async start(interactive){await token(interactive)},
+    async info(){return{ok:true,sheets:(await sheets()).map(s=>s.title)}},
+    async ensure(n,head){if(!(await sheets()).some(s=>s.title===n)){await g('POST',base+':batchUpdate',{requests:[{addSheet:{properties:{title:n}}}]});meta=null}
+      const v=await g('GET',`${base}/values/${encodeURIComponent(n+'!A1:A1')}`);if(!v.values)await g('PUT',`${base}/values/${encodeURIComponent(n+'!A1')}?valueInputOption=RAW`,{values:[head]})},
+    async read(n){const v=await g('GET',`${base}/values/${encodeURIComponent(n+'!A2:Z')}?valueRenderOption=UNFORMATTED_VALUE`);return v.values||[]},
+    update:(n,i,row)=>g('PUT',`${base}/values/${encodeURIComponent(n+'!A'+(i+2))}?valueInputOption=RAW`,{values:[row]}),
+    append:(n,rows)=>g('POST',`${base}/values/${encodeURIComponent(n+'!A1')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,{values:rows}),
+    async delRows(n,ix){if(!ix.length)return;const sh=await id(n);await g('POST',base+':batchUpdate',{requests:[...ix].sort((a,b)=>b-a).map(i=>({deleteDimension:{range:{sheetId:sh,dimension:'ROWS',startIndex:i+1,endIndex:i+2}}}))})},
+    async upload(blob){const bd='fm'+rid(),body=new Blob([`--${bd}\r\nContent-Type: application/json\r\n\r\n`,JSON.stringify({name:'fantomas-'+rid()+'.jpg'}),`\r\n--${bd}\r\nContent-Type: ${blob.type||'image/jpeg'}\r\n\r\n`,blob,`\r\n--${bd}--`],{type:'multipart/related; boundary='+bd});
+      const r=await g('POST','https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',undefined,body);return 'gdrive:'+r.id},
+    async fetchFile(ref){return(await g('GET',`https://www.googleapis.com/drive/v3/files/${ref.slice(7)}?alt=media`)).blob()}
+  };
+}
+function makeStore(o){
+  if(o.type==='claude'){if(!S.db)throw new Error('Sdílená databáze na Claude je dostupná jen ve verzi na claude.ai.');return docRecords(dbBackend(S.db))}
+  if(o.type==='local')return docRecords(localBackend());
+  if(o.type==='rest')return polled(restConn(o));
+  if(o.type==='excel')return polled(sheetConn(excelEngine(o)));
+  if(o.type==='sheets')return polled(sheetConn(googleEngine(o)));
+  if(o.type==='mock'&&window.__fmMock)return polled(sheetConn(window.__fmMock));
+  throw new Error('Neznámý typ úložiště.');
+}
+/* obrázky uložené v OneDrive / Google Drive se načítají s přihlášením */
+const imgCache={},PH='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+function imgSrc(p){const s=p&&p.img||'';if(!/^(graph|gdrive):/.test(s))return s;if(imgCache[s])return imgCache[s]==='…'?PH:imgCache[s];
+  imgCache[s]='…';(B&&B.fetchFile?B.fetchFile(s):Promise.reject()).then(b=>{imgCache[s]=URL.createObjectURL(b);render();if($('#set').classList.contains('open'))renderPanel()}).catch(()=>{delete imgCache[s]});return PH}
+async function srcBlob(p){const s=imgSrc(p);if(s===PH)return(await B.fetchFile(p.img));return(await fetch(s)).blob()}
 
-/* ---------- záznamy: dokument na zařízení a den + fronta offline ---------- */
-let mine=null,chain=Promise.resolve();
-async function loadMine(){const d=today();let docs;try{docs=await B.mine(d)}catch(e){return false}
-  const top=docs.sort((a,b)=>(b.n||0)-(a.n||0))[0];mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]};return true}
+/* ---------- záznamy: fronta v zařízení → úložiště ---------- */
+let chain=Promise.resolve();
 async function flush(){
-  if(!S.canWrite||!B)return;
-  if(!mine||mine.date!==today()){if(!await loadMine()){syncUi();return}}
+  if(!S.canWrite||!B||!S.ready)return;
   const q=LS.get('fm.queue',[]);if(!q.length){syncUi();return}
-  let items=mine.items.concat(q),id=mine.id,n=mine.n;
-  if(items.length>900){n++;id=`${mine.date}_${dev}_${n}`;items=q.slice()}
-  try{await B.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items};LS.set('fm.queue',LS.get('fm.queue',[]).slice(q.length));S.err=false}
-  catch(e){S.err=true;if(e&&e.code==='invalid_argument'){S.canWrite=false;toast('Nemáš oprávnění ukládat záznamy.')}if(e&&e.code==='quota_exceeded')toast('Databáze je plná – exportuj a smaž staré záznamy.')}
+  try{await B.addItems(q);LS.set('fm.queue',LS.get('fm.queue',[]).slice(q.length));S.err=false}
+  catch(e){S.err=true;if(e&&e.code==='invalid_argument'){S.canWrite=false;toast('Nemáš oprávnění ukládat záznamy.')}else if(e&&e.code==='quota_exceeded')toast('Databáze je plná – exportuj a smaž staré záznamy.');else if(e&&e.login)toast(e.message)}
   syncUi();
 }
 const queueFlush=()=>{chain=chain.then(flush,flush)};
@@ -233,7 +394,7 @@ function addRecord(it){const q=LS.get('fm.queue',[]);q.push(it);LS.set('fm.queue
 const qlen=()=>LS.get('fm.queue',[]).length;
 function syncUi(){
   const q=qlen();$('#sdot').className='dot'+(S.err?' show e':q?' show':'');
-  $('#foot').textContent=`Verze ${VER} · ${HOST} · ${S.mode==='db'?'sdílená databáze':S.mode==='local'?'data jen v tomto zařízení':'načítám'}${q?` · ${q} čeká na odeslání`:''}`;
+  $('#foot').textContent=`Verze ${VER} · ${HOST} · ${S.store?STORES[S.store.type]||S.store.type:'načítám'}${q?` · ${q} čeká na odeslání`:''}`;
 }
 addEventListener('online',queueFlush);setInterval(()=>{if(qlen())queueFlush()},60000);
 
@@ -300,7 +461,7 @@ let timer=null;
 $('#ov').onclick=e=>{if(e.target.id==='ov'&&!timer)closeM()};
 function pickProject(){
   const ps=projects(),c=cur();
-  modal(`<h3>Projekt</h3><p>Vyber, na čem budeš pracovat.</p>${ps.length?`<div class="plist">${ps.map(p=>`<button data-pp="${esc(p.id)}" class="${c&&c.id===p.id?'on':''}"><img src="${esc(p.img)}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>`:`<p>${S.admin?'Zatím žádný projekt. Založ ho v Nastavení → Projekt.':'Správce zatím žádný projekt nepřipravil.'}</p>`}
+  modal(`<h3>Projekt</h3><p>Vyber, na čem budeš pracovat.</p>${ps.length?`<div class="plist">${ps.map(p=>`<button data-pp="${esc(p.id)}" class="${c&&c.id===p.id?'on':''}"><img src="${esc(imgSrc(p))}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>`:`<p>${S.admin?'Zatím žádný projekt. Založ ho v Nastavení → Projekt.':'Správce zatím žádný projekt nepřipravil.'}</p>`}
   <div class="row" style="margin-top:14px"><button class="btn" id="mc">Zavřít</button></div>`);
   for(const b of $$('[data-pp]'))b.onclick=()=>{LS.set('fm.last',b.dataset.pp);closeM();if(route()!=='projekt')location.hash='projekt';else render(true)};
   $('#mc').onclick=closeM;
@@ -345,7 +506,7 @@ function viewCapture(force){
   const key=p.id+':'+(p.ver||0);
   if(!force&&v.dataset.cap===key){capCount(p);return}
   v.dataset.cap=key;LS.set('fm.last',p.id);clearInterval(timer);timer=null;PK=null;
-  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(p.img)}" alt="${esc(p.name)}">${zonesSvg(p)}
+  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}
     <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" aria-live="polite"></aside></div>`;
   $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
   $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
@@ -404,9 +565,9 @@ function commitPick(st){
 const SEL=new Set();
 async function deleteRecords(ids){
   const del=new Set(ids);let ok=true,n=0;
-  for(const d of S.recs){const it=d.items||[],keep=it.filter(i=>!del.has(i.id));if(keep.length===it.length)continue;n+=it.length-keep.length;
-    const{id,...data}=d;try{await B.put('rec',id,{...data,items:keep})}catch(e){ok=false}}
-  const q=LS.get('fm.queue',[]),qk=q.filter(i=>!del.has(i.id));n+=q.length-qk.length;LS.set('fm.queue',qk);mine=null;syncUi();
+  try{n=await B.delItems(ids)}catch(e){ok=false;n=e.n||0}
+  const q=LS.get('fm.queue',[]),qk=q.filter(i=>!del.has(i.id));n+=q.length-qk.length;LS.set('fm.queue',qk);
+  if(S.extra)S.extra=S.extra.map(d=>({...d,items:(d.items||[]).filter(i=>!del.has(i.id))}));syncUi();
   return{ok,n};
 }
 function viewRecords(){
@@ -465,7 +626,7 @@ function viewStats(){
    <div class="card"><h3 style="margin-bottom:12px">Po dnech</h3><div class="cols24">${byDay.map((v,k)=>`<div title="${dl[k]} – ${v}"><i style="height:${v/md*100}%"></i>${dl.length<=10||k%5===0?+dl[k].slice(8):''}</div>`).join('')}</div></div>
   </div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:12px">Tepelná mapa ťuknutí</h3>
-  ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(hs.img)}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jeden projekt a uvidíš, kam lidé ťukají.</p>'}</div></div>`;
+  ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(imgSrc(hs))}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jeden projekt a uvidíš, kam lidé ťukají.</p>'}</div></div>`;
   bindFilters($('#view'),viewStats);
   for(const b of $$('[data-vy]'))b.onclick=()=>{F.vy=b.dataset.vy;LS.set('fm.f2',F);viewStats()};
 }
@@ -501,7 +662,7 @@ function panelPeople(P){
     if(e==='n:'+p.id)return `<div class="li"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" data-x>Zrušit</button></div>`;
     let h=`<div class="li"><span class="grow" style="min-width:140px"><b>${esc(p.name)}</b>${p.active===false?' <span class="mut">· neaktivní</span>':''}<br><span class="tag ${p.pw?'':'x'}" style="margin-top:4px">${p.pw?'Heslo nastaveno':'Heslo nenastaveno'}</span>${isLastAdmin(p)?' <span class="tag" style="margin-top:4px">Jediný Admin – nelze odebrat</span>':''}</span>
       <select data-role="${esc(p.id)}" ${ed&&!isLastAdmin(p)?'':'disabled'} title="${isLastAdmin(p)?'Musí zůstat aspoň jeden Admin':''}" style="width:auto" aria-label="Úroveň"><option value="admin" ${roleOf(p)==='admin'?'selected':''}>Admin</option><option value="osoba" ${roleOf(p)==='osoba'?'selected':''}>Osoba</option></select>
-      ${ed?`<button class="btn s" data-pw="${esc(p.id)}">${p.pw?'Změnit heslo':'Nastavit heslo'}</button><button class="btn s" data-pj="${esc(p.id)}">Projekty: ${pjLabel(p)}</button><button class="btn s" data-ed="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}" ${isLastAdmin(p)?'disabled title="Musí zůstat aspoň jeden Admin"':recsOf(p.id)?`disabled title="Osoba má ${recsOf(p.id)} záznamů"`:''}>Odebrat</button>`:''}</div>${recsOf(p.id)?`<div class="mut" style="font-size:13px;margin:-6px 0 8px">Osoba má záznamy (${recsOf(p.id)}) – nelze ji odebrat.</div>`:''}`;
+      ${ed?`<button class="btn s" data-pw="${esc(p.id)}">${p.pw?'Změnit heslo':'Nastavit heslo'}</button><button class="btn s" data-pj="${esc(p.id)}">Projekty: ${pjLabel(p)}</button><button class="btn s" data-ed="${esc(p.id)}">Upravit</button><button class="btn s d" data-an="${esc(p.id)}" ${isLastAdmin(p)?'disabled title="Musí zůstat aspoň jeden Admin"':person&&person.id===p.id?'disabled title="Nelze anonymizovat přihlášenou osobu"':''}>Anonymizovat</button><button class="btn s d" data-rm="${esc(p.id)}" ${isLastAdmin(p)?'disabled title="Musí zůstat aspoň jeden Admin"':recsOf(p.id)?`disabled title="Osoba má ${recsOf(p.id)} záznamů"`:''}>Odebrat</button>`:''}</div>${recsOf(p.id)?`<div class="mut" style="font-size:13px;margin:-6px 0 8px">Osoba má záznamy (${recsOf(p.id)}) – nelze ji odebrat, lze ji anonymizovat.</div>`:''}`;
     if(e==='pw:'+p.id)h+=`<form class="card" id="pwf" style="margin:0 0 10px;display:grid;gap:8px"><b>${p.pw?'Změna hesla':'Nastavení hesla'} – ${esc(p.name)}</b>
       <input type="password" id="pw1" autocomplete="new-password" placeholder="Nové heslo (aspoň 4 znaky)" aria-label="Nové heslo"><input type="password" id="pw2" autocomplete="new-password" placeholder="Nové heslo znovu" aria-label="Nové heslo znovu">
       <span id="pwerr" style="color:var(--bad);font-size:14px"></span>
@@ -512,13 +673,14 @@ function panelPeople(P){
         <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="pjall" ${sel.length?'':'checked'}> Všechny projekty</label>
         <div style="display:grid;gap:6px;margin-left:8px">${allP.map(s=>`<label class="row" style="gap:8px"><input type="checkbox" data-pjc="${esc(s.id)}" ${!sel.length||sel.includes(s.id)?'checked':''} ${sel.length?'':'disabled'}> ${esc(s.name)}</label>`).join('')||'<span class="mut">Zatím žádný projekt.</span>'}</div>
         <div class="row" style="margin-top:10px"><button class="btn s p" id="pjsave">Uložit</button><button class="btn s" data-x>Zrušit</button></div></div>`}
+    if(setState.anon&&setState.anon.id===p.id)h+=`<div class="card" style="border-color:var(--bad);margin:0 0 10px"><b>Anonymizovat osobu ${esc(p.name)}?</b><p style="margin:6px 0">Ve všech jejích záznamech (${setState.anon.n}) se jméno nahradí textem „Anonymní“ a osoba se odebere ze seznamu. Statistiky zůstanou zachované. <b>Tento krok nelze vrátit.</b></p><div class="row"><button class="btn s d" id="anY">Anonymizovat</button><button class="btn s" id="anN">Zrušit</button></div></div>`;
     if(setState.confirm===p.id)h+=confirmBox(`Odebrat osobu <b>${esc(p.name)}</b>? Nemá žádné záznamy.`,p.id);
     return h};
   P.innerHTML=`<h3>Osoba</h3><p class="mut">Lidé, kteří zaznamenávají. Každý se při spuštění aplikace přihlásí svým jménem a heslem.</p>${ro()}
   ${hasAdmins()?'':'<div class="card" style="border-color:#f5a524;margin:8px 0"><b>Zatím není žádný Admin s heslem.</b> Dokud ho nenastavíš, Nastavení není chráněné heslem. Nastav aspoň jedné osobě úroveň Admin a heslo.</div>'}
   <div>${ps.map(row).join('')||'<p class="mut">Zatím nikdo.</p>'}</div>
   ${ed?`<div class="row sec"><input id="np" placeholder="Jméno nové osoby" maxlength="60" class="grow" style="width:auto"><button class="btn p" id="ap">Přidat</button></div>`:''}
-  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat pouze své záznamy, a to jen do doby 10 hodin staré. Vždy musí zůstat aspoň jeden Admin – jediného Admina nelze odebrat, změnit na Osobu ani mu odebrat heslo. Osobu, na kterou jsou navázané záznamy, nelze odebrat. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
+  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat pouze své záznamy, a to jen do doby 10 hodin staré. Vždy musí zůstat aspoň jeden Admin – jediného Admina nelze odebrat, změnit na Osobu ani mu odebrat heslo. Osobu, na kterou jsou navázané záznamy, nelze odebrat. <b style="color:var(--ink)">Právo na výmaz (GDPR):</b> tlačítko Anonymizovat nahradí jméno ve všech záznamech osoby textem „Anonymní“ a osobu odebere; statistiky zůstanou. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
   if(!ed)return;
   const put=async(id,f)=>{const p=S.people.find(x=>x.id===id);if(!p)return false;const{id:_,...d}=p,n=JSON.parse(JSON.stringify(d));f(n);
     const prev=person;if(person&&person.id===id)person={id,...n};else if((!person||roleOf(person)!=='admin')&&n.role==='admin'&&n.pw&&n.active!==false)person={id,...n};
@@ -539,6 +701,17 @@ function panelPeople(P){
   if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const id=setState.confirm,pp=S.people.find(x=>x.id===id);if(pp&&isLastAdmin(pp)){toast('Musí zůstat aspoň jeden Admin.');setState.confirm=null;renderPanel();return}
     try{const n=await recsOfAll(id);if(n){toast(`Osobu nelze odebrat – má ${n} záznamů.`);setState.confirm=null;renderPanel();return}}catch(err){toast('Nepodařilo se ověřit záznamy osoby.');return}
     try{await B.del('people',id);if(person&&person.id===id)person=null;toast('Odebráno.')}catch(err){toast('Odebrání se nepodařilo.')}fin()};
+  for(const b of P.querySelectorAll('[data-an]'))b.onclick=async()=>{const pp=S.people.find(x=>x.id===b.dataset.an);if(!pp)return;if(isLastAdmin(pp)){toast('Musí zůstat aspoň jeden Admin.');return}
+    b.disabled=true;let n=0;try{n=await recsOfAll(pp.id)}catch(err){toast('Nepodařilo se načíst záznamy osoby.');b.disabled=false;return}
+    setState.anon={id:pp.id,n};setState.confirm=null;setState.edit=null;renderPanel()};
+  if($('#anN'))$('#anN').onclick=()=>{setState.anon=null;renderPanel()};
+  if($('#anY'))$('#anY').onclick=async()=>{const id=setState.anon.id,pp=S.people.find(x=>x.id===id);$('#anY').disabled=true;
+    if(!pp||isLastAdmin(pp)||(person&&person.id===id)){setState.anon=null;renderPanel();return}
+    let n=0;try{n=await B.anonymize(id)}catch(err){toast('Anonymizace se nepodařila: '+(err.message||''));$('#anY').disabled=false;return}
+    const q=LS.get('fm.queue',[]);let m=0;LS.set('fm.queue',q.map(i=>i.p===id?(m++,{...i,...ANON}):i));
+    if(S.extra)S.extra=S.extra.map(d=>({...d,items:(d.items||[]).map(i=>i.p===id?{...i,...ANON}:i)}));
+    try{await B.del('people',id)}catch(err){toast('Záznamy jsou anonymizované, ale osobu se nepodařilo odebrat.');setState.anon=null;fin();return}
+    setState.anon=null;toast(`Anonymizováno: ${n+m} záznamů, osoba odebrána.`);fin()};
   if($('#esave')){const id=e.slice(2),sv=async()=>{const n=$('#ein').value.trim();if(n&&await put(id,d=>d.name=n)){toast('Uloženo.');fin()}};$('#esave').onclick=sv;$('#ein').onkeydown=k=>{if(k.key==='Enter')sv()}}
   if($('#pwf')){const id=e.slice(3);
     $('#pwf').onsubmit=async ev=>{ev.preventDefault();const a=$('#pw1').value,b=$('#pw2').value;
@@ -555,7 +728,7 @@ function panelPeople(P){
 function panelProjects(P){
   const ps=S.scenes.map(norm).sort((a,b)=>(a.order??0)-(b.order??0));
   P.innerHTML=`<h3>Projekt</h3><p class="mut">Každý projekt má název, jeden obrázek se zónami a číselník výstupů.</p>${ro()}
-  <div>${ps.map(p=>`<div class="li"><img src="${esc(p.img)}" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="mut">${(p.zones||[]).length} zón · ${(p.codes||[]).length} položek číselníku</span></span>
+  <div>${ps.map(p=>`<div class="li"><img src="${esc(imgSrc(p))}" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="mut">${(p.zones||[]).length} zón · ${(p.codes||[]).length} položek číselníku</span></span>
     ${S.admin?`<button class="btn s" data-op="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>${setState.confirm===p.id?confirmBox(`Odebrat projekt <b>${esc(p.name)}</b>? Zóny a číselník zmizí, uložené záznamy zůstanou.`,p.id):''}`).join('')||'<p class="mut">Zatím žádný projekt.</p>'}</div>
   ${S.admin?`<div class="sec"><label class="btn p" style="cursor:pointer">+ Nový projekt z obrázku<input type="file" id="nf" accept="image/*" hidden></label><p class="mut" style="font-size:14px">JPG, PNG, WebP nebo SVG. PDF výkres nejdřív ulož jako obrázek.</p></div>
   <div class="sec"><h3 style="font-size:16px">Editor zón</h3><div class="f"><label for="snp">Velikost kolečka pro uzavření obrazce (poloměr v pixelech obrazovky, 6–60)</label><div class="row"><input id="snp" type="number" min="6" max="60" value="${snapR()}" style="width:110px"><button class="btn s p" id="snps">Uložit</button></div></div></div>`:''}`;
@@ -578,7 +751,7 @@ function panelProject(P){
    ${e==='name'?`<div class="row" style="margin-top:8px"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
    :`<div class="li" style="border:0"><b class="grow" style="font-size:20px">${esc(p.name)}</b><button class="btn s" id="en">Upravit</button></div>`}</div>
   <div class="sec"><h3>Obrázek</h3>
-   <div class="li" style="border:0"><img src="${esc(p.img)}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
+   <div class="li" style="border:0"><img src="${esc(imgSrc(p))}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
    <label class="btn s" style="cursor:pointer">Změnit obrázek<input type="file" id="cf" accept="image/*" hidden></label></div>
    <h3 style="font-size:16px;margin-top:6px">Zóny</h3>
    <div>${(p.zones||[]).map(z=>{const os=outsOf(p,z);return `<div class="li"><span class="sw" style="background:${esc(zcol(p,z))}"></span><span class="grow"><b>${esc(z.name)}</b> → ${os.length?os.map(o=>esc(o.name)).join(', '):'<span class="mut">bez výstupu</span>'}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
@@ -616,24 +789,72 @@ async function upImage(file){
     const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
     if(S.mode==='db'){if(!S.assets){toast('Nahrávat obrázky mohou jen editoři.');return null}
       const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));const a=await S.assets.upload(blob);return{img:a.url||('/_blob/'+a.id),asset:a.id,w,h}}
+    if(B&&B.upload){const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));return{img:await B.upload(blob),asset:'',w,h}}
     return{img:c.toDataURL('image/jpeg',.75),asset:'',w,h};
   }catch(e){toast('Obrázek se nepodařilo načíst.');return null}
 }
 /* Ukládání dat */
 function panelStorage(P){
-  const c=cfg(),n95=items().length;
+  const c=cfg(),n95=items().length,st=S.store||{type:'local'},ext=HOST==='Claude',lock=!!S.cfg.lock;
+  const sel=setState.st||{...st};setState.st=sel;
+  const fld=(k,l,ph,t)=>`<div class="f"><label for="sx_${k}">${l}</label><input id="sx_${k}" data-sx="${k}" type="${t||'text'}" value="${esc(sel[k]||'')}" placeholder="${esc(ph||'')}" autocomplete="off"></div>`;
+  const F={rest:fld('url','Adresa API','https://fantomas.firma.cz')+fld('key','Klíč API','klíč ze serveru (API_KEY)','password')+'<p class="mut" style="font-size:14px">Server s API je ve složce <b>server/</b> v repozitáři (MS SQL, PostgreSQL, MySQL nebo SQLite). Heslo k databázi zůstává jen na serveru.</p>',
+    excel:fld('client','ID aplikace (client ID) z Microsoft Entra','00000000-0000-0000-0000-000000000000')+fld('tenant','ID tenanta (nepovinné)','organizations')+fld('file','Soubor Excel – cesta v OneDrive nebo odkaz na SharePoint','Fantomas/data.xlsx')+'<p class="mut" style="font-size:14px">Každý uživatel se přihlásí svým firemním účtem Microsoft 365 a musí mít k souboru přístup.</p>',
+    sheets:fld('client','ID klienta Google OAuth','….apps.googleusercontent.com')+fld('sheet','Tabulka Google – ID nebo odkaz','https://docs.google.com/spreadsheets/d/…')+'<p class="mut" style="font-size:14px">Každý uživatel se přihlásí svým účtem Google a musí mít k tabulce přístup.</p>',
+    claude:'<p class="mut" style="font-size:14px">Data jsou v databázi tohoto artefaktu na claude.ai.</p>',local:'<p class="mut" style="font-size:14px">Data zůstanou jen v tomto prohlížeči. Vhodné pro test.</p>'};
+  const cfgJson=JSON.stringify({storage:Object.fromEntries(Object.entries(sel).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>[k,k==='key'?'DOPLŇ_KLÍČ_API':v]))},null,2);
   P.innerHTML=`<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
   <div class="sec"><div class="f"><label for="sd">Odpočet před uložením (sekundy, 0 = hned)</label><input id="sd" type="number" min="0" max="60" value="${+c.delay}" ${S.admin?'':'disabled'} style="max-width:160px"></div>
    <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Nespouštět odpočet automaticky – uložit až tlačítkem Potvrdit</label>
    <div class="f"><label for="so">Ťuknutí mimo zóny</label><select id="so" ${S.admin?'':'disabled'} style="max-width:360px"><option value="ignore" ${c.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${c.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
    ${S.admin?'<button class="btn p" id="ss">Uložit</button>':ro()}</div>
-  <div class="sec"><h3 style="font-size:16px">Úložiště</h3>
-   <p>${S.mode==='db'?'<b>Sdílená databáze.</b> Záznamy ze všech zařízení se sbírají na jedno místo.':'<b>Jen toto zařízení.</b> Data zůstávají v tomto prohlížeči. Sdílená databáze běží ve verzi na Claude.'}</p>
+  <div class="sec"><h3 style="font-size:16px">Úložiště dat</h3>
+   <p>Teď: <b id="stnow">${esc(STORES[st.type]||st.type)}</b>${S.needLogin?' – <b style="color:var(--bad)">čeká na přihlášení</b>':''}</p>
    <p class="mut">Záznamů za posledních 95 dní: ${n95} · Čeká na odeslání: ${qlen()} · ID zařízení: ${esc(dev)}${S.err?' · <b style="color:var(--bad)">poslední odeslání selhalo</b>':''}</p>
-   <button class="btn" id="sf" ${qlen()?'':'disabled'}>Odeslat čekající záznamy</button></div>`;
+   <button class="btn" id="sf" ${qlen()?'':'disabled'}>Odeslat čekající záznamy</button>
+   ${S.admin?(lock?'<p class="card" style="margin-top:10px">Úložiště je pevně nastavené souborem <b>config.json</b> tohoto nasazení. Změnu provede správce nasazení.</p>':`
+   <div class="card" style="margin-top:12px;display:grid;gap:8px"><b>Změnit úložiště</b>
+    <div class="f"><label for="stt">Typ úložiště</label><select id="stt" style="max-width:420px">${Object.entries(STORES).map(([k,v])=>`<option value="${k}" ${sel.type===k?'selected':''} ${k==='claude'&&!S.db?'disabled':''}>${v}</option>`).join('')}</select></div>
+    ${ext&&['rest','excel','sheets'].includes(sel.type)?'<p class="card" style="border-color:#f5a524">Ve verzi na claude.ai se k vlastnímu úložišti připojit nelze – prohlížeč tu nepustí spojení mimo Claude. Použij vlastní nasazení (Vercel, intranet) podle návodu NASAZENI.md.</p>':''}
+    ${F[sel.type]||''}
+    <div class="row"><button class="btn s" id="stT">Otestovat připojení</button><button class="btn s" id="stS" ${['rest','excel','sheets'].includes(sel.type)?'':'disabled'}>Vytvořit strukturu</button><button class="btn s" id="stM" ${sel.type===st.type&&JSON.stringify(sel)===JSON.stringify(st)?'disabled':''}>Převést data sem</button><button class="btn s p" id="stU">Uložit a použít</button></div>
+    ${setState.stConfirm?`<div class="card" style="border-color:#f5a524"><b>Převést data do úložiště „${esc(STORES[sel.type])}“?</b><br>Zkopíruje se ${S.scenes.length} projektů, ${S.people.length} osob, nastavení a všechny záznamy. Dosavadní úložiště zůstane beze změny; záznamy, které už v cíli jsou, se přeskočí.<div class="row" style="margin-top:8px"><button class="btn s p" id="stMy">Převést</button><button class="btn s" id="stMn">Zrušit</button></div></div>`:''}
+    <p id="stmsg" class="mut" style="font-size:14px;margin:0" aria-live="polite"></p>
+    <details><summary class="mut" style="cursor:pointer">config.json pro nasazení ve firmě</summary><p class="mut" style="font-size:14px">Ulož jako <b>config.json</b> vedle index.html. Všechna zařízení pak použijí toto úložiště; s <code>"lock": true</code> ho nepůjde v zařízení změnit.</p><pre style="white-space:pre-wrap;background:#0001;padding:8px;border-radius:8px">${esc(cfgJson)}</pre></details>
+   </div>`):''}</div>`;
   $('#sf').onclick=()=>{queueFlush();chain.then(()=>{toast(qlen()?'Odeslání se nepodařilo, zkusím to později.':'Odesláno.');renderPanel()})};
   if(!S.admin)return;
   $('#ss').onclick=async()=>{try{await B.put('settings','app',{...S.settings,delay:Math.min(60,Math.max(0,+$('#sd').value||0)),confirm:$('#sc').checked,outside:$('#so').value});toast('Uloženo.')}catch(e){toast('Uložení se nepodařilo.')}};
+  if(lock)return;
+  const read=()=>{const o={type:$('#stt').value};for(const i of P.querySelectorAll('[data-sx]'))if(i.value.trim())o[i.dataset.sx]=i.value.trim();setState.st=o;return o};
+  for(const i of P.querySelectorAll('[data-sx]'))i.oninput=read;
+  $('#stt').onchange=()=>{setState.st={type:$('#stt').value};setState.stConfirm=false;renderPanel()};
+  const msg=(t,bad)=>{const m=$('#stmsg');if(m){m.textContent=t;m.style.color=bad?'var(--bad)':''}};
+  const target=async()=>{const o=read();const T=makeStore(o);await T.start(true);return T};
+  const run=(b,f)=>async()=>{b.disabled=true;msg('Pracuji…');try{msg(await f())}catch(e){msg(e.message||'Nepodařilo se.',true)}b.disabled=false};
+  $('#stT').onclick=run($('#stT'),async()=>{const T=await target();if(T.test)await T.test();return 'Připojení funguje.'});
+  $('#stS').onclick=run($('#stS'),async()=>{const T=await target();await T.setup();return 'Struktura je připravená (listy / tabulky Data a Zaznamy).'});
+  $('#stM').onclick=()=>{read();setState.stConfirm=true;renderPanel()};
+  if($('#stMn'))$('#stMn').onclick=()=>{setState.stConfirm=false;renderPanel()};
+  if($('#stMy'))$('#stMy').onclick=run($('#stMy'),async()=>{const T=await target();const r=await migrate(T,msg);setState.stConfirm=false;return r});
+  $('#stU').onclick=run($('#stU'),async()=>{const o=read();const T=makeStore(o);await T.start(true);if(T.test)await T.test();
+    if(o.type===(S.db?'claude':'local')&&!S.cfg.storage)LS.set('fm.store',null);else LS.set('fm.store',o);
+    setTimeout(()=>location.reload(),600);return 'Přepínám na „'+STORES[o.type]+'“…'});
+}
+/* převod dat z aktuálního úložiště do jiného */
+async function migrate(T,msg){
+  if(T.setup)await T.setup();
+  const up=!!T.upload,via=s=>/^(data:|\/_blob\/|graph:|gdrive:)/.test(s),own=s=>/^(\/_blob\/|graph:|gdrive:)/.test(s);
+  const toData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+  let i=0;for(const s of S.scenes){const{id,...d}=JSON.parse(JSON.stringify(s));msg(`Projekty ${++i}/${S.scenes.length}…`);
+    if(d.img&&(up?via(d.img):own(d.img))){const b=await srcBlob(s);d.img=up?await T.upload(b):await toData(b);d.asset=''}
+    await T.put('scenes',id,d)}
+  msg('Osoby…');for(const p of S.people){const{id,...d}=p;await T.put('people',id,d)}
+  await T.put('settings','app',S.settings||{});
+  msg('Záznamy…');const have=new Set();for(const d of await T.allRecs())for(const x of d.items||[])have.add(x.id);
+  const all=[];for(const d of await B.allRecs())for(const x of d.items||[])if(!have.has(x.id)){have.add(x.id);all.push({...x,device:x.device||d.device})}
+  for(let a=0;a<all.length;a+=500){msg(`Záznamy ${Math.min(a+500,all.length)}/${all.length}…`);await T.addItems(all.slice(a,a+500))}
+  return `Hotovo: ${S.scenes.length} projektů, ${S.people.length} osob, ${all.length} nových záznamů. Teď klikni na Uložit a použít.`;
 }
 /* Výstupy */
 const hasCode=i=>{if(i.zc)return true;const p=proj(i.s);return !!p&&(p.codes||[]).some(c=>c.name===i.zn)};
@@ -671,7 +892,7 @@ function viewCodes(id){
   v.innerHTML=`<div class="edgrid"><div>
     <div class="row" style="margin-bottom:8px"><button class="btn s" id="cb">← Zpět do Nastavení</button><b class="grow">Zóna – Číselník: ${esc(p.name)}</b></div>
     <p class="hint">Klikni na zónu v obrázku a přidej jí položky z číselníku. Změny se ukládají hned.</p>
-    <div class="stagewrap"><div class="stage ed"><img src="${esc(p.img)}" alt=""><svg id="csvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <div class="stagewrap"><div class="stage ed"><img src="${esc(imgSrc(p))}" alt=""><svg id="csvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       ${[...p.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(q=>`<polygon data-z="${esc(q.id)}" class="${q.id===CZ?'sel':''}" points="${P(q.pts)}" style="--c:${esc(zcol(p,q))};cursor:pointer"></polygon>`).join('')}
       ${p.zones.map(q=>{const cx=q.pts.reduce((a,t)=>a+t[0],0)/q.pts.length*W,cy=q.pts.reduce((a,t)=>a+t[1],0)/q.pts.length*H;return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(q.name)}</text>`}).join('')}</svg></div></div>
   </div><div>
@@ -706,7 +927,7 @@ function viewEditor(id){
     <p class="hint">Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; Citlivost určuje, jak daleko se oblast rozlije (platí i pro nástroj Podle obrysu). Každé další ťuknutí přidá k návrhu další část. <b id="ainfo"></b></p>
     <div class="tbar"><button class="btn s" data-t="draw">Kreslit</button><button class="btn s" data-t="trace">Podle obrysu</button><button class="btn s" data-t="hv">Vodorovně / Vertikálně</button><button class="btn s" data-t="perp">Kolmo</button><button class="btn s" data-t="move">Posun</button><button class="btn s" id="und" title="Zpět o krok (Ctrl+Z)" aria-label="Zpět o krok">↶</button></div>
     <p class="hint" id="hint"></p>
-    <div class="stagewrap"><div class="stage ed"><img src="${esc(s.img)}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
+    <div class="stagewrap"><div class="stage ed"><img src="${esc(imgSrc(s))}" alt=""><svg id="esvg" viewBox="0 0 1000 ${1000*s.h/s.w}" preserveAspectRatio="none" style="touch-action:none"></svg></div></div>
   </div><div><div class="card"><h3>Zóny</h3><div class="zl" id="zl"></div><div id="zf"></div></div></div></div>`;
   $('#eb').onclick=()=>{if(E&&(E.draft.length||JSON.stringify(E.sc.zones)!==JSON.stringify(proj(id)?.zones))){modal(`<h3>Odejít bez uložení?</h3><p>Změny zón se ztratí.</p><div class="row"><button class="btn" id="mn">Zůstat</button><button class="btn d" id="my">Odejít</button></div>`);$('#mn').onclick=closeM;$('#my').onclick=()=>{closeM();leave()}}else leave()};
   const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
@@ -783,7 +1004,7 @@ async function traceClick(x,y,r){
     if(bd<=Math.max(14,snapR())){
       if(E.tr.start==null){E.tr.start=bi;E.draft.push(E.tr.out[bi]);edDraw();return}
       E.draft.push(...pathAlong(E.tr.out,E.tr.start,bi).slice(1));E.tr.start=bi;edDraw();return}}
-  try{const A=await autoImage(E.sc.img),{m}=detectMask(A,[[x,y]],+$('#atol').value);let P=traceMask(m,A.w,A.h);
+  try{const A=await autoImage(imgSrc(E.sc)),{m}=detectMask(A,[[x,y]],+$('#atol').value);let P=traceMask(m,A.w,A.h);
     if(P.length<8){toast('Obrys se nepodařilo najít – zkus jinou Citlivost.');return}
     const st=Math.max(1,Math.ceil(P.length/900));P=P.filter((_,k)=>k%st===0);
     E.tr={out:P.map(([px,py])=>[+((px+.5)/A.w).toFixed(4),+((py+.5)/A.h).toFixed(4)]),start:null};edDraw();
@@ -846,7 +1067,7 @@ function simplify(P,eps){
 async function runAuto(){
   if(autoBusy){autoAgain=true;return}autoBusy=true;
   try{do{autoAgain=false;
-    const A=await autoImage(E.sc.img),tol=+$('#atol').value,{m,area}=detectMask(A,E.seeds,tol);
+    const A=await autoImage(imgSrc(E.sc)),tol=+$('#atol').value,{m,area}=detectMask(A,E.seeds,tol);
     let P=traceMask(m,A.w,A.h);const half=Math.floor(P.length/2);
     let eps=1.2,S=P;while(true){S=half>2?simplify(P.slice(0,half+1),eps).concat(simplify(P.slice(half).concat([P[0]]),eps).slice(1,-1)):P;if(S.length<=70||eps>12)break;eps*=1.4}
     E.auto=S.length>=3?S.map(([x,y])=>[+((x+.5)/A.w).toFixed(4),+((y+.5)/A.h).toFixed(4)]):null;
@@ -898,14 +1119,33 @@ async function init(){
   let db=null,user=null;
   const get=n=>Promise.race([window.claude.use(n),new Promise(r=>setTimeout(()=>r(null),15000))]).catch(()=>null);
   if(window.claude&&window.claude.use)[db,user,S.assets,S.dl]=await Promise.all(['db','user','assets','downloads'].map(get));
-  if(db){B=dbBackend(db);S.mode='db'}else{B=localBackend();S.mode='local'}
-  if(user){try{S.admin=!!(await user.canEdit())}catch(e){}try{if(await user.can('data.write')===false)S.canWrite=false}catch(e){}}else S.admin=S.mode==='local';
+  S.db=db;
+  if(HOST!=='Claude'&&location.protocol.startsWith('http'))try{const r=await Promise.race([fetch('config.json',{cache:'no-store'}),new Promise((_,ko)=>setTimeout(ko,4000))]);if(r.ok)S.cfg=await r.json()||{}}catch(e){}
+  const saved=S.cfg.lock?null:LS.get('fm.store',null);
+  let o=saved||S.cfg.storage||{type:db?'claude':'local'};
+  try{B=makeStore(o)}catch(e){toast(e.message);o={type:db?'claude':'local'};B=makeStore(o)}
+  S.store=o;S.mode=o.type==='claude'?'db':o.type;
+  if(user){try{S.admin=!!(await user.canEdit())}catch(e){}try{if(await user.can('data.write')===false)S.canWrite=false}catch(e){}}else S.admin=S.mode!=='db';
+  syncUi();
+  try{await B.start(false)}catch(e){if(e.login){S.needLogin=e.message;loginBar();return}toast('Úložiště nedostupné: '+e.message);S.err=true;syncUi()}
+  startData();
+}
+function startData(){
+  S.needLogin=null;S.ready=true;const lb=$('#loginbar');if(lb)lb.remove();
   const ld=setTimeout(()=>{if(!S.loaded){S.loaded=true;render()}},10000);
   B.sub('scenes',a=>{S.scenes=a;S.loaded=true;clearTimeout(ld);render()});
   B.sub('people',a=>{S.people=a;if(person)person=S.people.find(p=>p.id===person.id)||null;render()});
   B.subDoc('settings/app',d=>{S.settings=d;render()});
   B.subRecs(daysAgo(95),a=>{S.recs=a;render()});
   queueFlush();render(true);
+}
+/* přihlášení k Microsoft 365 / Google – okno se smí otevřít jen po kliknutí */
+function loginBar(){
+  let d=$('#loginbar');if(!d){d=document.createElement('div');d.id='loginbar';d.className='card';d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;max-width:440px;width:calc(100% - 32px);display:grid;gap:10px;box-shadow:0 10px 40px #0004';document.body.appendChild(d)}
+  d.innerHTML=`<b style="font-size:18px">Přihlášení k úložišti dat</b><p style="margin:0">Data jsou v úložišti <b>${esc(STORES[S.store.type])}</b>. ${esc(S.needLogin||'')}</p><span id="lberr" style="color:var(--bad);font-size:14px"></span>
+   <div class="row"><button class="btn p" id="lbgo">Přihlásit se</button>${S.cfg.lock?'':'<button class="btn" id="lbloc">Použít jen toto zařízení</button>'}</div>`;
+  $('#lbgo').onclick=async()=>{$('#lbgo').disabled=true;try{await B.start(true);startData()}catch(e){$('#lberr').textContent=e.message||'Přihlášení se nepodařilo.';$('#lbgo').disabled=false}};
+  if($('#lbloc'))$('#lbloc').onclick=()=>{LS.set('fm.store',{type:'local'});location.reload()};
 }
 render(true);init();
 }
