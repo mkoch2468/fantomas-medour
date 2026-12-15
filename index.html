@@ -61,6 +61,8 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .stage polygon{fill:var(--c,transparent);stroke:var(--c,transparent);fill-opacity:0;stroke-opacity:0;stroke-width:3;vector-effect:non-scaling-stroke}
 .stage.sz polygon{fill-opacity:.22;stroke-opacity:1}
 .stage polygon.fl{fill-opacity:.45!important}
+.zlab{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:none;z-index:1;background:rgba(15,21,27,.74);color:#fff;font-size:clamp(11px,1.4vw,15px);font-weight:700;padding:3px 10px 3px 8px;border-radius:999px;border-left:5px solid var(--c);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.stage.sz .zlab{display:block}
 .ovl{position:absolute;display:flex;gap:6px;z-index:2}
 .ovl.tl{top:10px;left:10px}.ovl.tr{top:10px;right:10px}
 .pill{background:rgba(15,21,27,.72);color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;backdrop-filter:blur(4px);cursor:pointer;min-height:34px}
@@ -181,7 +183,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.18 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.19 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -507,6 +509,13 @@ function render(force){
 let showZ=LS.get('fm.sz2',true);
 function zonesSvg(p){const W=1000,H=1000*(p.h||750)/(p.w||1000);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${[...(p.zones||[])].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))}"></polygon>`).join('')}</svg>`}
+/* názvy zón: bod uvnitř zóny co nejblíž jejímu těžišti, který nepřekrývá zóna s vyšší prioritou */
+function labelPt(p,z){const P=z.pts,hi=(p.zones||[]).filter(o=>o!==z&&(o.prio||0)>(z.prio||0)),ok=(x,y)=>inPoly(x,y,P)&&!hi.some(o=>inPoly(x,y,o.pts));
+  let a=0,cx=0,cy=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const f=P[j][0]*P[i][1]-P[i][0]*P[j][1];a+=f;cx+=(P[j][0]+P[i][0])*f;cy+=(P[j][1]+P[i][1])*f}
+  if(a){cx/=3*a;cy/=3*a}else{cx=P.reduce((s,q)=>s+q[0],0)/P.length;cy=P.reduce((s,q)=>s+q[1],0)/P.length}
+  if(ok(cx,cy))return[cx,cy];const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let best=null,bd=1e9;
+  for(let i=1;i<24;i++)for(let j=1;j<24;j++){const x=x0+(x1-x0)*i/24,y=y0+(y1-y0)*j/24;if(ok(x,y)){const d=(x-cx)**2+(y-cy)**2;if(d<bd){bd=d;best=[x,y]}}}return best||[cx,cy]}
+const zoneLabels=p=>(p.zones||[]).map(z=>{const[x,y]=labelPt(p,z);return `<span class="zlab" style="left:${(x*100).toFixed(2)}%;top:${(y*100).toFixed(2)}%;--c:${esc(zcol(p,z))}">${esc(z.name)}</span>`}).join('');
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 const hit=(p,x,y)=>[...(p.zones||[])].sort((a,b)=>(b.prio||0)-(a.prio||0)).find(z=>inPoly(x,y,z.pts));
 function viewCapture(force){
@@ -515,7 +524,7 @@ function viewCapture(force){
   const key=p.id+':'+(p.ver||0);
   if(!force&&v.dataset.cap===key){capCount(p);return}
   v.dataset.cap=key;LS.set('fm.last',p.id);clearInterval(timer);timer=null;PK=null;
-  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage" data-w="${+p.w||0}" data-h="${+p.h||0}"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}
+  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage" data-w="${+p.w||0}" data-h="${+p.h||0}"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}${zoneLabels(p)}
     <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" aria-live="polite"></aside></div>`;
   fitStage();$('#stage img').onload=fitStage;
   $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz2',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
