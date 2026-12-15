@@ -67,8 +67,9 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .pill.on{background:var(--acc);color:var(--on)}
 .capwrap{display:flex;gap:14px;justify-content:center;align-items:flex-start}.capwrap .stagewrap{flex:0 1 auto}
 .pick{width:300px;flex:none;padding:14px;max-height:calc(100dvh - var(--hh) - 48px);overflow:auto}
-.capwrap.on .stage img{max-width:calc(100vw - 350px)}
-@media(max-width:760px){.capwrap{flex-direction:column;align-items:center}.pick{width:100%;max-width:520px}.capwrap.on .stage img{max-width:100%;max-height:calc(50dvh - var(--hh))}}
+.capwrap .stage img{max-width:calc(100vw - 350px)}
+.pick .idle{color:var(--mut);font-size:15px}.pick .idle b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+@media(max-width:760px){.capwrap{flex-direction:column;align-items:center}.pick{width:100%;max-width:520px}.capwrap .stage img{max-width:100%}}
 .stage polygon.pk{fill-opacity:.4!important;stroke-opacity:1!important;stroke-width:5;animation:pk 1s ease-in-out infinite alternate}@keyframes pk{from{fill-opacity:.18}to{fill-opacity:.45}}
 .opts{display:grid;gap:8px;margin:12px 0}
 .opt{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;text-align:start;width:100%}
@@ -173,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.9 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.10 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -290,7 +291,7 @@ function pickPerson(after){
   const ps=people();
   modal(`<h3>Kdo zaznamenává?</h3><p>Jméno se nepamatuje – po spuštění aplikace ho vybereš znovu.</p>${ps.length?`<div class="plist">${ps.map(p=>`<button data-pe="${esc(p.id)}" class="${person&&person.id===p.id?'on':''}">${esc(p.name)}</button>`).join('')}</div>`:`<p>${S.admin?'Nejdřív přidej osoby v Nastavení → Osoba.':'Správce zatím nepřidal žádné osoby.'}</p>`}
   <div class="row" style="margin-top:14px"><button class="btn" id="mc">Zavřít</button></div>`);
-  for(const b of $$('[data-pe]'))b.onclick=()=>{person=S.people.find(p=>p.id===b.dataset.pe)||null;closeM();headerUi();after&&after()};
+  for(const b of $$('[data-pe]'))b.onclick=()=>{person=S.people.find(p=>p.id===b.dataset.pe)||null;closeM();headerUi();if(!PK)pickIdle();after&&after()};
   $('#mc').onclick=closeM;
 }
 $('#bproj').onclick=pickProject;$('#bname').onclick=()=>pickPerson();
@@ -321,9 +322,10 @@ function viewCapture(force){
   if(!force&&v.dataset.cap===key){capCount(p);return}
   v.dataset.cap=key;LS.set('fm.last',p.id);clearInterval(timer);timer=null;PK=null;
   v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(p.img)}" alt="${esc(p.name)}">${zonesSvg(p)}
-    <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" hidden aria-live="polite"></aside></div>`;
+    <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" aria-live="polite"></aside></div>`;
   $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
   $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
+  pickIdle();
   $('#stage').onclick=e=>{
     if(e.target.closest('.ovl'))return;
     const r=$('#stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -346,16 +348,15 @@ function tap(p,x,y){
 function showPick(){
   const{z,os}=PK,a=$('#pick');$('#capwrap').classList.add('on');
   for(const el of $$('#stage polygon'))el.classList.toggle('pk',!!z&&el.dataset.z===z.id);
-  a.hidden=false;
   a.innerHTML=`<h3>${esc(z?z.name:'Mimo zónu')}</h3><p class="mut" style="margin:2px 0 0;font-size:14px">${esc(person.name)} · ${os.length>1?'zaškrtni všechny volby, které platí':os.length?'výstup z číselníku':'zóna nemá položky číselníku'}</p>
   <div class="opts">${os.map(o=>`<button class="opt" data-o="${esc(o.id)}"><span class="ck"></span><span class="sw" style="background:${esc(o.color)}"></span><span class="grow">${esc(o.name)}</span>${o.code?`<span class="mut">${esc(o.code)}</span>`:''}</button>`).join('')||`<div class="opt on" style="cursor:default"><span class="grow">${esc(z?z.name:'Mimo zónu')}</span></div>`}</div>
   <div id="cdt" class="mut" style="font-weight:600;font-size:14px"></div><div class="cdbar"><i id="cdb"></i></div>
-  <div class="row" style="margin-top:10px">${PK.man?'<button class="btn p grow" id="psv">Uložit</button>':''}<button class="btn d grow" id="pcx">Zrušit</button></div>`;
+  <div class="row" style="margin-top:10px"><button class="btn d grow" id="pcx">Zrušit</button><button class="btn p grow" id="pok">Potvrdit</button></div>`;
   for(const b of a.querySelectorAll('[data-o]'))b.onclick=e=>{e.stopPropagation();const id=b.dataset.o;PK.sel.has(id)?PK.sel.delete(id):PK.sel.add(id);paintPick();
     if(!PK.sel.size)stopCd('Vyber aspoň jednu volbu.');else if(!PK.man)restartCd()};
   $('#pcx').onclick=()=>{commitPick('zrus');toast('Zrušeno.')};
-  if($('#psv'))$('#psv').onclick=()=>{if(PK.os.length&&!PK.sel.size)return;restartCd()};
-  paintPick();if(PK.man)stopCd('Zkontroluj volbu a stiskni Uložit.');
+  $('#pok').onclick=()=>{if(PK.os.length&&!PK.sel.size){toast('Vyber aspoň jednu volbu.');return}clearInterval(timer);timer=null;commitPick('ok')};
+  paintPick();if(PK.man)stopCd('Zkontroluj volbu a stiskni Potvrdit.');
 }
 function paintPick(){for(const b of $$('#pick [data-o]')){const on=PK.sel.has(b.dataset.o);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('.ck').textContent=on?'✓':''}}
 function restartCd(){
@@ -367,7 +368,8 @@ function restartCd(){
   tick();timer=setInterval(tick,100);
 }
 function stopCd(msg){clearInterval(timer);timer=null;const tt=$('#cdt'),bb=$('#cdb');if(tt)tt.textContent=msg||'';if(bb)bb.style.width='0'}
-function stopPick(){clearInterval(timer);timer=null;PK=null;$('#capwrap')?.classList.remove('on');const a=$('#pick');if(a){a.hidden=true;a.innerHTML=''}for(const el of $$('#stage polygon.pk'))el.classList.remove('pk')}
+function pickIdle(){const a=$('#pick');if(a)a.innerHTML=`<div class="idle"><b>Ťukni do zóny na obrázku</b>${person?'Zobrazí se tu volby z číselníku a odpočet uložení.':'Nejdřív nahoře vyber své jméno.'}</div>`}
+function stopPick(){clearInterval(timer);timer=null;PK=null;$('#capwrap')?.classList.remove('on');pickIdle();for(const el of $$('#stage polygon.pk'))el.classList.remove('pk')}
 function commitPick(st){
   if(!PK)return;const{p,z,x,y,os,sel}=PK,chosen=os.filter(o=>sel.has(o.id)),list=chosen.length?chosen:[null],t=nowIso(),g=rid();
   for(const o of list)addRecord({id:rid(),g,t,p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x,y,v:p.ver||1,st});
@@ -549,7 +551,7 @@ function panelStorage(P){
   const c=cfg(),n95=items().length;
   P.innerHTML=`<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
   <div class="sec"><div class="f"><label for="sd">Odpočet před uložením (sekundy, 0 = hned)</label><input id="sd" type="number" min="0" max="60" value="${+c.delay}" ${S.admin?'':'disabled'} style="max-width:160px"></div>
-   <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Nespouštět odpočet automaticky – uložit až tlačítkem Uložit</label>
+   <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Nespouštět odpočet automaticky – uložit až tlačítkem Potvrdit</label>
    <div class="f"><label for="so">Ťuknutí mimo zóny</label><select id="so" ${S.admin?'':'disabled'} style="max-width:360px"><option value="ignore" ${c.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${c.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
    ${S.admin?'<button class="btn p" id="ss">Uložit</button>':ro()}</div>
   <div class="sec"><h3 style="font-size:16px">Úložiště</h3>
