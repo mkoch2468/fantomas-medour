@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.2 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.3 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -195,7 +195,8 @@ function localBackend(){
     async put(c,id,d){(st[c]=st[c]||{})[id]=JSON.parse(JSON.stringify(d));save()},
     async del(c,id){delete st[c][id];save()},
     async mine(date){return arr('rec').filter(r=>r.device===dev&&r.date===date)},
-    async allRecs(){return arr('rec')}
+    async allRecs(){return arr('rec')},
+    async range(a,b){return arr('rec').filter(r=>r.date>=a&&r.date<=b)}
   };
 }
 function dbBackend(db){
@@ -208,7 +209,8 @@ function dbBackend(db){
     put:(c,id,d)=>db.collection(c).doc(id).set(d),
     del:(c,id)=>db.collection(c).doc(id).delete(),
     async mine(date){return map(await db.collection('rec').where('device','==',dev).where('date','==',date).get())},
-    async allRecs(){return map(await db.collection('rec').get())}
+    async allRecs(){return map(await db.collection('rec').get())},
+    async range(a,b){return map(await db.collection('rec').where('date','>=',a).where('date','<=',b).get())}
   };
 }
 
@@ -269,8 +271,8 @@ const people=()=>S.people.filter(p=>p.active!==false).sort((a,b)=>String(a.name)
 const cfg=()=>({delay:5,confirm:false,outside:'ignore',...S.settings});
 
 /* ---------- data záznamů ---------- */
-function items(){const out=[];for(const d of S.recs)for(const i of (d.items||[]))out.push({...i,dev:d.device});
-  const seen=new Set(out.map(i=>i.id));for(const i of LS.get('fm.queue',[]))if(!seen.has(i.id))out.push({...i,dev,pending:true});return out.sort((a,b)=>a.t<b.t?1:-1)}
+function items(){const out=[],seen=new Set();for(const d of S.recs.concat(S.extra||[]))for(const i of (d.items||[]))if(!seen.has(i.id)){seen.add(i.id);out.push({...i,dev:d.device})}
+  for(const i of LS.get('fm.queue',[]))if(!seen.has(i.id))out.push({...i,dev,pending:true});return out.sort((a,b)=>a.t<b.t?1:-1)}
 const count=(arr,f)=>{const m=new Map();for(const x of arr){const k=f(x);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
 const bars=(rows,mx0)=>{const mx=mx0||Math.max(1,...rows.map(r=>r[1]));return rows.length?`<div class="bars">${rows.map(([k,v,c])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%;background:${esc(c||'var(--acc)')}"></i><em>${v}</em></div>`).join('')}</div>`:'<p class="mut">Zatím nic.</p>'};
 const F=LS.get('fm.f2',{per:'7',sc:'',pe:'',st:''});
@@ -409,20 +411,27 @@ async function deleteRecords(ids){
 }
 function viewRecords(){
   const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
-  const base=filtered(),outs=[...new Set(base.map(i=>i.zn))].sort((a,b)=>a.localeCompare(b,'cs'));
+  if(!F.rper)F.rper=F.per||'7';if(!F.rod)F.rod=daysAgo(29);if(!F.rdo)F.rdo=today();
+  const rng=F.rper==='custom'?[F.rod<=F.rdo?F.rod:F.rdo,F.rod<=F.rdo?F.rdo:F.rod]:[F.rper==='0'?today():daysAgo(+F.rper-1),today()];
+  if(F.rper==='custom'&&rng[0]<daysAgo(95)&&S.extraKey!==rng.join('|')&&B){S.extraKey=rng.join('|');B.range(rng[0],rng[1]).then(d=>{S.extra=d;if(route()==='zaznamy')viewRecords()}).catch(()=>toast('Starší záznamy se nepodařilo načíst.'))}
+  const base=items().filter(i=>{const d=i.t.slice(0,10);return d>=rng[0]&&d<=rng[1]&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)&&(!F.st||(F.st==='ok'?i.st==='ok':i.st!=='ok'))}),outs=[...new Set(base.map(i=>i.zn))].sort((a,b)=>a.localeCompare(b,'cs'));
   if(F.vz&&!outs.includes(F.vz))F.vz='';
   const rows=base.filter(i=>!F.vz||i.zn===F.vz),show=rows.slice(0,300),ids=new Set(rows.map(i=>i.id));
   for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
   for(const id of [...SEL]){const i=rows.find(r=>r.id===id);if(!i||!canDel(i))SEL.delete(id)}
   const dl=show.filter(canDel),allOn=dl.length&&dl.every(i=>SEL.has(i.id)),adm=dl.length>0||SEL.size>0;
   $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Záznamy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>
-  <div class="row" style="margin:12px 0 0">${filterBar(true).replace('<div class="row" style="margin:12px 0">','').replace(/<\/div>$/,'')}<select data-vz style="width:auto">${o('','Všechny výstupy',F.vz||'')}${outs.map(z=>o(z,z,F.vz||'')).join('')}</select></div>
+  <div class="row" style="margin:12px 0 0"><select data-rp style="width:auto" aria-label="Období">${o('0','Dnes',F.rper)}${o('7','7 dní',F.rper)}${o('30','30 dní',F.rper)}${o('90','90 dní',F.rper)}${o('custom','Vlastní (od – do)',F.rper)}</select>
+   ${F.rper==='custom'?`<label class="row" style="gap:6px;flex-wrap:nowrap">od <input type="date" data-rod value="${esc(F.rod)}" max="${today()}" style="width:auto"></label><label class="row" style="gap:6px;flex-wrap:nowrap">do <input type="date" data-rdo value="${esc(F.rdo)}" max="${today()}" style="width:auto"></label>`:''}
+   ${filterBar(true).replace('<div class="row" style="margin:12px 0">','').replace(/<\/div>$/,'').replace(/<select data-f="per"[\s\S]*?<\/select>/,'')}<select data-vz style="width:auto">${o('','Všechny výstupy',F.vz||'')}${outs.map(z=>o(z,z,F.vz||'')).join('')}</select></div>
   <div class="row" style="margin:12px 0"><span class="grow"><b>${rows.length}</b> záznamů${rows.length>300?' · zobrazeno posledních 300':''}${adm&&SEL.size?` · vybráno <b>${SEL.size}</b>`:''}</span>
    ${adm?`<button class="btn s d" id="rdel" ${SEL.size?'':'disabled'}>Smazat vybrané${SEL.size?` (${SEL.size})`:''}</button>`:''}<button class="btn s" id="rcsv">Stáhnout CSV</button><button class="btn s" id="rcp">Kopírovat</button></div>
   <div class="card scroll"><table class="stack"><thead><tr>${adm?`<th style="width:40px"><input type="checkbox" id="rall" ${allOn?'checked':''} aria-label="Vybrat vše zobrazené"></th>`:''}<th>Čas</th><th>Osoba</th><th>Projekt</th><th>Zóna</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
   ${show.map(i=>`<tr>${adm?`<td>${canDel(i)?`<input type="checkbox" data-sel="${esc(i.id)}" ${SEL.has(i.id)?'checked':''} aria-label="Vybrat záznam">`:''}</td>`:''}<td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zz||'')}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||`<tr><td colspan="${adm?7:6}" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>`}
   </tbody></table></div><p class="mut">${person?'':'Pro mazání se nejdřív přihlas (jméno v liště). '}Úroveň Osoba může mazat záznamy pouze do doby 10 hodin staré. Admin může mazat všechny záznamy.</p></div>`;
   bindFilters($('#view'),viewRecords);
+  $('[data-rp]').onchange=e=>{F.rper=e.target.value;LS.set('fm.f2',F);viewRecords()};
+  for(const[k,a]of[['rod','[data-rod]'],['rdo','[data-rdo]']]){const el=$(a);if(el)el.onchange=()=>{if(!el.value)return;F[k]=el.value;LS.set('fm.f2',F);viewRecords()}}
   $('[data-vz]').onchange=e=>{F.vz=e.target.value;LS.set('fm.f2',F);viewRecords()};
   for(const c of $$('[data-sel]'))c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);viewRecords()};
   if($('#rall'))$('#rall').onchange=e=>{for(const i of dl)e.target.checked?SEL.add(i.id):SEL.delete(i.id);viewRecords()};
