@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.7 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.8 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -223,7 +223,7 @@ function dbBackend(db){
 }
 /* záznamy v dokumentech „den + zařízení“ (max. 900 záznamů v dokumentu) */
 function docRecords(b){
-  let mine=null;
+  let mine=null;b.start=async()=>{};
   const load=async()=>{const d=today(),docs=await b.mine(d),top=docs.sort((x,y)=>(y.n||0)-(x.n||0))[0];
     mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]}};
   const strip=i=>{const{device,date,...r}=i;return r};
@@ -570,11 +570,23 @@ async function deleteRecords(ids){
   if(S.extra)S.extra=S.extra.map(d=>({...d,items:(d.items||[]).filter(i=>!del.has(i.id))}));syncUi();
   return{ok,n};
 }
-function viewRecords(){
-  const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
+/* období (Záznamy i Přehledy): dnes, 7, 30, 90 dní nebo vlastní od – do */
+function period(again){
   if(!F.rper)F.rper=F.per||'7';if(!F.rod)F.rod=daysAgo(29);if(!F.rdo)F.rdo=today();
   const rng=F.rper==='custom'?[F.rod<=F.rdo?F.rod:F.rdo,F.rod<=F.rdo?F.rdo:F.rod]:[F.rper==='0'?today():daysAgo(+F.rper-1),today()];
-  if(F.rper==='custom'&&rng[0]<daysAgo(95)&&S.extraKey!==rng.join('|')&&B){S.extraKey=rng.join('|');B.range(rng[0],rng[1]).then(d=>{S.extra=d;if(route()==='zaznamy')viewRecords()}).catch(()=>toast('Starší záznamy se nepodařilo načíst.'))}
+  if(F.rper==='custom'&&rng[0]<daysAgo(95)&&S.extraKey!==rng.join('|')&&B){S.extraKey=rng.join('|');const r=route();B.range(rng[0],rng[1]).then(d=>{S.extra=d;if(route()===r)again()}).catch(()=>toast('Starší záznamy se nepodařilo načíst.'))}
+  return rng;
+}
+function periodBar(){const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
+  return `<select data-rp style="width:auto" aria-label="Období">${o('0','Dnes',F.rper)}${o('7','7 dní',F.rper)}${o('30','30 dní',F.rper)}${o('90','90 dní',F.rper)}${o('custom','Vlastní (od – do)',F.rper)}</select>
+   ${F.rper==='custom'?`<label class="row" style="gap:6px;flex-wrap:nowrap">od <input type="date" data-rod value="${esc(F.rod)}" max="${today()}" style="width:auto"></label><label class="row" style="gap:6px;flex-wrap:nowrap">do <input type="date" data-rdo value="${esc(F.rdo)}" max="${today()}" style="width:auto"></label>`:''}`}
+function bindPeriod(again){
+  $('[data-rp]').onchange=e=>{F.rper=e.target.value;LS.set('fm.f2',F);again()};
+  for(const[k,a]of[['rod','[data-rod]'],['rdo','[data-rdo]']]){const el=$(a);if(el)el.onchange=()=>{if(!el.value)return;F[k]=el.value;LS.set('fm.f2',F);again()}}
+}
+function viewRecords(){
+  const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
+  const rng=period(viewRecords);
   const base=items().filter(i=>{const d=i.t.slice(0,10);return d>=rng[0]&&d<=rng[1]&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)&&(!F.st||(F.st==='ok'?i.st==='ok':i.st!=='ok'))}),outs=[...new Set(base.map(i=>i.zn))].sort((a,b)=>a.localeCompare(b,'cs'));
   if(F.vz&&!outs.includes(F.vz))F.vz='';
   const rows=base.filter(i=>!F.vz||i.zn===F.vz),show=rows.slice(0,300),ids=new Set(rows.map(i=>i.id));
@@ -582,8 +594,7 @@ function viewRecords(){
   for(const id of [...SEL]){const i=rows.find(r=>r.id===id);if(!i||!canDel(i))SEL.delete(id)}
   const dl=show.filter(canDel),allOn=dl.length&&dl.every(i=>SEL.has(i.id)),adm=dl.length>0||SEL.size>0;
   $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Záznamy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>
-  <div class="row" style="margin:12px 0 0"><select data-rp style="width:auto" aria-label="Období">${o('0','Dnes',F.rper)}${o('7','7 dní',F.rper)}${o('30','30 dní',F.rper)}${o('90','90 dní',F.rper)}${o('custom','Vlastní (od – do)',F.rper)}</select>
-   ${F.rper==='custom'?`<label class="row" style="gap:6px;flex-wrap:nowrap">od <input type="date" data-rod value="${esc(F.rod)}" max="${today()}" style="width:auto"></label><label class="row" style="gap:6px;flex-wrap:nowrap">do <input type="date" data-rdo value="${esc(F.rdo)}" max="${today()}" style="width:auto"></label>`:''}
+  <div class="row" style="margin:12px 0 0">${periodBar()}
    ${filterBar(true).replace('<div class="row" style="margin:12px 0">','').replace(/<\/div>$/,'').replace(/<select data-f="per"[\s\S]*?<\/select>/,'')}<select data-vz style="width:auto">${o('','Všechny výstupy',F.vz||'')}${outs.map(z=>o(z,z,F.vz||'')).join('')}</select></div>
   <div class="row" style="margin:12px 0"><span class="grow"><b>${rows.length}</b> záznamů${rows.length>300?' · zobrazeno posledních 300':''}${adm&&SEL.size?` · vybráno <b>${SEL.size}</b>`:''}</span>
    ${adm?`<button class="btn s d" id="rdel" ${SEL.size?'':'disabled'}>Smazat vybrané${SEL.size?` (${SEL.size})`:''}</button>`:''}<button class="btn s" id="rcsv">Stáhnout CSV</button><button class="btn s" id="rcp">Kopírovat</button></div>
@@ -591,8 +602,7 @@ function viewRecords(){
   ${show.map(i=>`<tr>${adm?`<td>${canDel(i)?`<input type="checkbox" data-sel="${esc(i.id)}" ${SEL.has(i.id)?'checked':''} aria-label="Vybrat záznam">`:''}</td>`:''}<td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zz||'')}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||`<tr><td colspan="${adm?7:6}" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>`}
   </tbody></table></div><p class="mut">${person?'':'Pro mazání se nejdřív přihlas (jméno v liště). '}Úroveň Osoba může mazat pouze své záznamy, a to jen do doby 10 hodin staré. Admin může mazat všechny záznamy.</p></div>`;
   bindFilters($('#view'),viewRecords);
-  $('[data-rp]').onchange=e=>{F.rper=e.target.value;LS.set('fm.f2',F);viewRecords()};
-  for(const[k,a]of[['rod','[data-rod]'],['rdo','[data-rdo]']]){const el=$(a);if(el)el.onchange=()=>{if(!el.value)return;F[k]=el.value;LS.set('fm.f2',F);viewRecords()}}
+  bindPeriod(viewRecords);
   $('[data-vz]').onchange=e=>{F.vz=e.target.value;LS.set('fm.f2',F);viewRecords()};
   for(const c of $$('[data-sel]'))c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);viewRecords()};
   if($('#rall'))$('#rall').onchange=e=>{for(const i of dl)e.target.checked?SEL.add(i.id):SEL.delete(i.id);viewRecords()};
@@ -606,28 +616,30 @@ function viewRecords(){
 
 /* ---------- přehledy ---------- */
 function viewStats(){
-  const all=filtered(),ok=all.filter(i=>i.st==='ok'),x=all.length-ok.length,days=F.per==='0'?1:+F.per;
+  const rng=period(viewStats),all=items().filter(i=>{const d=i.t.slice(0,10);return d>=rng[0]&&d<=rng[1]&&(!F.sc||i.s===F.sc)&&(!F.pe||i.p===F.pe)}),ok=all.filter(i=>i.st==='ok'),x=all.length-ok.length;
+  const days=Math.round((new Date(rng[1]+'T12:00')-new Date(rng[0]+'T12:00'))/864e5)+1,monthly=days>92;
   const byHour=Array.from({length:24},(_,h)=>ok.filter(i=>+i.t.slice(11,13)===h).length),mh=Math.max(1,...byHour);
-  const dl=[];for(let k=Math.min(days,30)-1;k>=0;k--)dl.push(daysAgo(k));
+  const dl=[];if(monthly){for(let d=new Date(rng[0].slice(0,7)+'-01T12:00');dkey(d)<=rng[1];d.setMonth(d.getMonth()+1))dl.push(dkey(d).slice(0,7))}else for(let k=0;k<days;k++){const d=new Date(rng[0]+'T12:00');d.setDate(d.getDate()+k);dl.push(dkey(d))}
   const byDay=dl.map(d=>ok.filter(i=>i.t.startsWith(d)).length),md=Math.max(1,...byDay);
+  const dlab=(d,k)=>monthly?(dl.length<=12||k%3===0?+d.slice(5,7)+'/'+d.slice(2,4):''):(dl.length<=10||k%5===0?+d.slice(8):'');
   const hs=F.sc?proj(F.sc):null;
   const pre=i=>F.sc||new Set(ok.map(o=>o.s)).size<2?'':i.sn+' · ';
   const itemCol=i=>{const p=proj(i.s),c=p?.codes?.find(c=>c.name===i.zn);return c?.color||colOf(i)};
   const colOf=i=>{const p=proj(i.s);const z=p?.zones?.find(z=>z.id===i.z);return p&&z?zcol(p,z):''};
-  $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Přehledy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>${filterBar(false)}
+  $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Přehledy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div><div class="row" style="margin:12px 0">${periodBar()}${filterBar(false).replace('<div class="row" style="margin:12px 0">','').replace(/<\/div>$/,'').replace(/<select data-f="per"[\s\S]*?<\/select>/,'')}</div>
   <div class="kpis"><div class="card kpi"><b>${ok.length}</b><span>uložených záznamů</span></div>
   <div class="card kpi"><b>${all.length?Math.round(x/all.length*100):0} %</b><span>zrušeno nebo odmítnuto (${x})</span></div>
   <div class="card kpi"><b>${new Set(ok.map(i=>i.p)).size}</b><span>aktivních osob</span></div>
-  <div class="card kpi"><b>${(ok.length/days).toFixed(days>1?1:0)}</b><span>průměrně za den</span></div></div>
+  <div class="card kpi"><b>${(v=>days<2?v:v>0&&v<1?v.toFixed(2).replace('.',','):v.toFixed(1).replace('.',','))(ok.length/days)}</b><span>průměrně za den</span></div></div>
   <div class="g2" style="margin-top:14px">
    <div class="card"><div class="row" style="margin-bottom:12px"><h3 class="grow">Podle výstupu</h3><div class="seg" role="group" aria-label="Způsob zobrazení"><button data-vy="cis" class="${F.vy!=='zona'?'on':''}">Podle číselníku</button><button data-vy="zona" class="${F.vy==='zona'?'on':''}">Podle zóny</button></div></div>${F.vy==='zona'?byZone(ok,itemCol,pre):bars(count(ok,i=>pre(i)+i.zn).map(([k,v])=>{const i=ok.find(o=>pre(o)+o.zn===k);return[k,v,itemCol(i)]}))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle osoby</h3>${bars(count(ok,i=>i.pn))}</div>
    <div class="card"><h3 style="margin-bottom:12px">Podle hodiny dne</h3><div class="cols24">${byHour.map((v,h)=>`<div title="${h}:00 – ${v}"><i style="height:${v/mh*100}%"></i>${h%3?'':h}</div>`).join('')}</div></div>
-   <div class="card"><h3 style="margin-bottom:12px">Po dnech</h3><div class="cols24">${byDay.map((v,k)=>`<div title="${dl[k]} – ${v}"><i style="height:${v/md*100}%"></i>${dl.length<=10||k%5===0?+dl[k].slice(8):''}</div>`).join('')}</div></div>
+   <div class="card"><h3 style="margin-bottom:12px">${monthly?'Po měsících':'Po dnech'}</h3><div class="cols24">${byDay.map((v,k)=>`<div title="${dl[k]} – ${v}"><i style="height:${v/md*100}%"></i>${dlab(dl[k],k)}</div>`).join('')}</div></div>
   </div>
   <div class="card" style="margin-top:14px"><h3 style="margin-bottom:12px">Tepelná mapa ťuknutí</h3>
   ${hs?`<div class="stagewrap"><div class="stage sz heat"><img src="${esc(imgSrc(hs))}" alt="">${heat(hs,all.filter(i=>i.s===hs.id))}</div></div><p class="mut">Červené body = uložené, šedé = zrušené nebo odmítnuté.</p>`:'<p class="mut">Vyber nahoře jeden projekt a uvidíš, kam lidé ťukají.</p>'}</div></div>`;
-  bindFilters($('#view'),viewStats);
+  bindFilters($('#view'),viewStats);bindPeriod(viewStats);
   for(const b of $$('[data-vy]'))b.onclick=()=>{F.vy=b.dataset.vy;LS.set('fm.f2',F);viewStats()};
 }
 function byZone(ok,col,pre){
