@@ -1,0 +1,14 @@
+{
+  "name": "fantomas-medour-api",
+  "version": "1.0.0",
+  "description": "REST API pro aplikaci Fantomas a Medour – ukládání do SQL databáze firmy",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node server.mjs" },
+  "optionalDependencies": {
+    "pg": "^8.13.0",
+    "mssql": "^11.0.0",
+    "mysql2": "^3.11.0"
+  }
+}

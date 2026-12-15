@@ -1,5 +1,7 @@
 # Fantomas a Medour
 
+> Aplikace je oddělená od dat (GDPR): každá firma si ji spustí u sebe a napojí na své úložiště – viz [NASAZENI.md](NASAZENI.md).
+
 Aplikace pro mobil a tablet: uživatel klikne do zóny na obrázku nebo výkresu, potvrdí volbu a po 5s odpočtu (s možností Zrušit) se do databáze uloží **uživatel, položka a aktuální datum a čas**. Data slouží pro statistické přehledy.
 
 Výchozí ukázková scéna: fotka se dvěma auty, kde **Citroën = Fantomas** a **Mercedes = Medour**.
@@ -8,7 +10,10 @@ Výchozí ukázková scéna: fotka se dvěma auty, kde **Citroën = Fantomas** a
 
 | Cesta | Popis |
 |---|---|
-| `index.html` | **Aplikace 2.0** – nahoře lišta (logo, projekt a jméno, Přehledy, Nastavení), pod ní obrázek přes celou plochu. Nastavení: Osoba, Projekt (název, obrázek se zónami, číselník výstupů), Ukládání dat, Výstupy. Na Claude běží se sdílenou databází, na Vercelu ukládá jen v zařízení. |
+| `index.html` | **Aplikace 3.6** – lišta (logo, projekt a jméno, Záznamy, Přehledy, Nastavení), pod ní obrázek přes celou plochu. Nastavení: Osoba (úrovně, hesla, anonymizace), Projekt, Ukládání dat (včetně výběru úložiště), Výstupy. |
+| `server/` | Vzorový server REST API pro SQL databázi (MS SQL, PostgreSQL, MySQL, SQLite) |
+| `NASAZENI.md` | Návod k nasazení ve firmě a napojení na Excel, Google Sheets nebo SQL |
+| `config.example.json` | Vzor souboru `config.json`, kterým firma nastaví úložiště všem zařízením |
 | `prototyp.html` | Funkční prototyp (jedna scéna, dvě zóny, potvrzení, odpočet, uživatelé, záznamy, export CSV). Data ukládá do prohlížeče zařízení. Stačí otevřít v prohlížeči. |
 | `podklady/zadani.md` | Původní zadání |
 | `podklady/Fantomas a Medour.jpg` | Fotka ukázkové scény (4000 × 3000 px) |

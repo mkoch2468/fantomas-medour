@@ -1,0 +1,8 @@
+{
+  "storage": {
+    "type": "rest",
+    "url": "https://fantomas-api.firma.cz",
+    "key": "DOPLŇ_KLÍČ_API"
+  },
+  "lock": true
+}
