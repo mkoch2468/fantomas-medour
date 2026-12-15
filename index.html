@@ -181,7 +181,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.17 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.18 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -504,7 +504,7 @@ function render(force){
 }
 
 /* ---------- úvodní strana: obrázek přes celou plochu ---------- */
-let showZ=LS.get('fm.sz',false);
+let showZ=LS.get('fm.sz2',true);
 function zonesSvg(p){const W=1000,H=1000*(p.h||750)/(p.w||1000);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${[...(p.zones||[])].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" points="${z.pts.map(([x,y])=>`${x*W},${y*H}`).join(' ')}" style="--c:${esc(zcol(p,z))}"></polygon>`).join('')}</svg>`}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
@@ -518,7 +518,7 @@ function viewCapture(force){
   v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage" data-w="${+p.w||0}" data-h="${+p.h||0}"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}
     <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" aria-live="polite"></aside></div>`;
   fitStage();$('#stage img').onload=fitStage;
-  $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
+  $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz2',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
   $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
   pickIdle();
   $('#stage').onclick=e=>{
@@ -567,7 +567,7 @@ function stopCd(msg){clearInterval(timer);timer=null;const tt=$('#cdt'),bb=$('#c
 function fitStage(){const st=$('#stage'),cw=$('#capwrap'),im=st&&st.querySelector('img');if(!st||!cw||!im)return;
   const w=+st.dataset.w||im.naturalWidth,h=+st.dataset.h||im.naturalHeight;if(!w||!h)return;
   const narrow=innerWidth<=760,availW=Math.max(120,cw.clientWidth-(narrow?0:314)),availH=Math.max(120,innerHeight-$('#hdr').offsetHeight-48-(narrow?0:0));
-  const k=Math.min(availW/w,availH/h);im.style.width=Math.floor(w*k)+'px';im.style.height=Math.floor(h*k)+'px'}
+  const k=Math.min(availW/w,availH/h),W=Math.floor(w*k)+'px',H=Math.floor(h*k)+'px';im.style.width=st.style.width=W;im.style.height=st.style.height=H}
 let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitStage,60)});
 function pickIdle(){const a=$('#pick');if(a)a.innerHTML=`<div class="idle"><b>Ťukni do zóny na obrázku</b>${person?'Zobrazí se tu volby z číselníku a odpočet uložení.':'Nejdřív nahoře vyber své jméno.'}</div>`}
 function stopPick(){clearInterval(timer);timer=null;PK=null;$('#capwrap')?.classList.remove('on');pickIdle();for(const el of $$('#stage polygon.pk'))el.classList.remove('pk')}
