@@ -96,6 +96,8 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.tools .btn.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .zl{display:grid;gap:6px;margin:8px 0}
 .zl button{display:flex;gap:8px;align-items:center;text-align:start;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 10px;cursor:pointer}
+.cl{display:grid;gap:2px;margin-top:3px;font-size:14px;font-weight:400}.cl>span{display:flex;align-items:center;gap:6px}.cl i{width:9px;height:9px;border-radius:50%;flex:none}
+.zl button.zs{align-items:flex-start;padding:8px 10px}.zl button.zs .sw{margin-top:4px}
 .zl button.on{border-color:var(--acc);background:var(--acc2)}
 .sw{width:14px;height:14px;border-radius:4px;flex:none;display:inline-block}
 .f{display:grid;gap:4px;margin:10px 0}.f label{font-size:14px;color:var(--mut)}
@@ -174,7 +176,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.9 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.10 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -766,9 +768,9 @@ function panelProject(P){
    <div class="li" style="border:0"><img src="${esc(imgSrc(p))}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
    <label class="btn s" style="cursor:pointer">Změnit obrázek<input type="file" id="cf" accept="image/*" hidden></label></div>
    <h3 style="font-size:16px;margin-top:6px">Zóny</h3>
-   <div>${(p.zones||[]).map(z=>{const os=outsOf(p,z);return `<div class="li"><span class="sw" style="background:${esc(zcol(p,z))}"></span><span class="grow"><b>${esc(z.name)}</b> → ${os.length?os.map(o=>esc(o.name)).join(', '):'<span class="mut">bez výstupu</span>'}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
+   <div>${(p.zones||[]).map(z=>{const os=outsOf(p,z);return `<div class="li" style="align-items:flex-start"><span class="sw" style="background:${esc(zcol(p,z))};margin-top:4px"></span><span class="grow"><b>${esc(z.name)}</b>${codeLines(os)}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
    <div class="row" style="margin-top:8px"><button class="btn p" id="ez">Kreslit a upravit zóny</button><button class="btn" id="ezc">Zóna – Číselník</button></div></div>
-  <div class="sec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna má přiřazenou jednu položku.</p>
+  <div class="sec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna může mít jednu nebo více položek.</p>
    <div>${(p.codes||[]).map(c=>e==='c:'+c.id?`<div class="li"><input id="cn" value="${esc(c.name)}" placeholder="Název" maxlength="60" style="flex:2;width:auto"><input id="cc" value="${esc(c.code||'')}" placeholder="Kód" maxlength="20" style="flex:1;width:auto">
        <div class="cols" style="width:100%">${COLORS.map(k=>`<button data-k="${k}" class="${c.color===k?'on':''}" style="background:${k}" aria-label="Barva"></button>`).join('')}</div><button class="btn s p" id="csave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
      :`<div class="li"><span class="sw" style="background:${esc(c.color)}"></span><span class="grow"><b>${esc(c.name)}</b>${c.code?` <span class="mut">· ${esc(c.code)}</span>`:''}</span><button class="btn s" data-ce="${esc(c.id)}">Upravit</button><button class="btn s d" data-crm="${esc(c.id)}">Odebrat</button></div>${setState.confirm==='c:'+c.id?confirmBox(`Odebrat položku <b>${esc(c.name)}</b>? Zóny s tímto výstupem zůstanou bez výstupu.`,c.id):''}`).join('')||'<p class="mut">Číselník je prázdný.</p>'}</div>
@@ -870,6 +872,7 @@ async function migrate(T,msg){
 }
 /* ---------- Zóna – Číselník: přiřazení položek číselníku k zónám ---------- */
 let CZ=null;
+const codeLines=os=>os.length?`<span class="cl">${os.map(o=>`<span><i style="background:${esc(o.color||'#999')}"></i>${esc(o.name)}${o.code?` <span class="mut">· ${esc(o.code)}</span>`:''}</span>`).join('')}</span>`:'<span class="cl mut">bez výstupu</span>';
 function viewCodes(id){
   const v=$('#view');
   if(!canSettings()){v.innerHTML='<p class="wrap">Tato část je jen pro Admina.</p>';return}
@@ -887,7 +890,7 @@ function viewCodes(id){
     <div class="card">${!z?'<h3>Vyber zónu</h3><p class="mut">Klikni na zónu v obrázku nebo v seznamu níže.</p>':`<h3>${esc(z.name)}</h3><p class="mut" style="margin:4px 0 8px">Položky číselníku této zóny</p>
       <div>${os.map(o=>`<div class="li"><span class="sw" style="background:${esc(o.color)}"></span><span class="grow"><b>${esc(o.name)}</b>${o.code?` <span class="mut">· ${esc(o.code)}</span>`:''}</span><button class="btn s d" data-rmo="${esc(o.id)}">Odebrat</button></div>`).join('')||'<p class="mut">Zatím žádná položka – ťuknutí uloží název zóny.</p>'}</div>
       <div class="sec"><b style="font-size:14px">Přidat z číselníku</b><div class="row" style="margin-top:8px">${codes.length?(free.length?free.map(c=>`<button class="btn s" data-ado="${esc(c.id)}"><span class="sw" style="background:${esc(c.color)}"></span>+ ${esc(c.name)}</button>`).join(''):'<span class="mut">Všechny položky číselníku už jsou přiřazené.</span>'):'<span class="mut">Číselník je prázdný – položky přidáš v Nastavení → Projekt.</span>'}</div></div>`}</div>
-    <div class="card" style="margin-top:14px"><h3>Všechny zóny</h3><div class="zl">${p.zones.map(q=>{const qs=outsOf(p,q);return `<button data-cz="${esc(q.id)}" class="${q.id===CZ?'on':''}"><span class="sw" style="background:${esc(zcol(p,q))}"></span><span class="grow">${esc(q.name)}</span><span class="mut">${qs.length?qs.map(o=>esc(o.name)).join(', '):'—'}</span></button>`}).join('')||'<p class="mut">Projekt zatím nemá zóny – nakresli je v Kreslit a upravit zóny.</p>'}</div></div>
+    <div class="card" style="margin-top:14px"><h3>Všechny zóny</h3><div class="zl">${p.zones.map(q=>{const qs=outsOf(p,q);return `<button data-cz="${esc(q.id)}" class="zs ${q.id===CZ?'on':''}"><span class="sw" style="background:${esc(zcol(p,q))}"></span><span class="grow"><b>${esc(q.name)}</b>${codeLines(qs)}</span></button>`}).join('')||'<p class="mut">Projekt zatím nemá zóny – nakresli je v Kreslit a upravit zóny.</p>'}</div></div>
   </div></div>`;
   const sel=zid=>{CZ=zid;viewCodes(id)};
   $('#csvg').onclick=e=>{const pz=e.target.closest('polygon[data-z]');if(pz)sel(pz.dataset.z)};
