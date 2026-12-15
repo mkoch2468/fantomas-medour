@@ -176,7 +176,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.10 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.11 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -924,7 +924,7 @@ function viewEditor(id){
   const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
   for(const b of $$('[data-t]'))b.onclick=()=>{const t=b.dataset.t;if(!DRAWT.includes(t)){E.draft=[];E.tr=null}E.tool=t;E.hov=null;E.snapI=-1;edDraw()};
   $('#und').onclick=undo;
-  E.save=async b=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));b.disabled=true;if(await saveProj(q))toast('Zóny uloženy.');b.disabled=false};
+  E.save=async(b,msg)=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));b.disabled=true;if(await saveProj(q))toast(msg||'Zóny uloženy.');b.disabled=false};
   $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.tool==='auto'&&E.seeds.length)runAuto()};
   $('#acan').onclick=()=>{E.auto=null;E.seeds=[];$('#ainfo').textContent='';edDraw()};
   $('#aok').onclick=()=>{if(!E.auto)return;const pts=E.auto;E.auto=null;E.seeds=[];$('#ainfo').textContent='';addZone(pts)};
@@ -954,7 +954,7 @@ function edDraw(){
   $('#hint').textContent=hintText();
   const P=pts=>pts.map(([x,y])=>`${x*W},${y*H}`).join(' ');
   let h=[...s.zones].sort((a,b)=>(a.prio||0)-(b.prio||0)).map(z=>`<polygon data-z="${esc(z.id)}" class="${z.id===E.sel?'sel':''}" points="${P(z.pts)}" style="--c:${esc(zcol(s,z))}"></polygon>`).join('');
-  h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;const o=outOf(s,z);return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}${o?' → '+esc(o.name):''}</text>`}).join('');
+  h+=s.zones.map(z=>{const cx=z.pts.reduce((a,p)=>a+p[0],0)/z.pts.length*W,cy=z.pts.reduce((a,p)=>a+p[1],0)/z.pts.length*H;return `<text x="${cx}" y="${cy}" text-anchor="middle">${esc(z.name)}</text>`}).join('');
   const z=s.zones.find(z=>z.id===E.sel);
   if(z&&E.tool==='move')h+=z.pts.map(([x,y],i)=>`<circle data-v="${i}" cx="${x*W}" cy="${y*H}" r="${W/90}"></circle>`).join('');
   if(E.auto)h+=`<polygon class="auto" points="${P(E.auto)}" style="--c:#ffe600"></polygon>`;
@@ -967,22 +967,18 @@ function edDraw(){
 }
 function edList(){
   const s=E.sc;
-  $('#zl').innerHTML=s.zones.map(z=>{const o=outOf(s,z);return `<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(zcol(s,z))}"></span><span class="grow">${esc(z.name)}</span><span class="mut">${o?esc(o.name):'—'}</span></button>`}).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástroji vlevo.</p>';
+  $('#zl').innerHTML=s.zones.map(z=>{return `<button data-sel="${esc(z.id)}" class="${z.id===E.sel?'on':''}"><span class="sw" style="background:${esc(zcol(s,z))}"></span><span class="grow">${esc(z.name)}</span></button>`}).join('')||'<p class="mut">Zatím žádná zóna. Nakresli ji nástroji vlevo.</p>';
   for(const b of $$('[data-sel]'))b.onclick=()=>{E.sel=b.dataset.sel;E.tool='move';E.draft=[];E.tr=null;edDraw();edList()};
   const z=s.zones.find(z=>z.id===E.sel);
   $('#zf').innerHTML=z?`<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px">
     <div class="f"><label for="zn">Název zóny</label><input id="zn" value="${esc(z.name)}" maxlength="60"></div>
-    <div class="f"><label for="zo">Výstup z číselníku</label><select id="zo"><option value="">— bez výstupu —</option>${(s.codes||[]).map(c=>`<option value="${esc(c.id)}" ${z.out===c.id?'selected':''}>${esc(c.name)}${c.code?' ('+esc(c.code)+')':''}</option>`).join('')}</select>
-      ${(s.codes||[]).length?'':'<span class="mut" style="font-size:13px">Číselník je prázdný – položky přidáš v Nastavení → Projekt.</span>'}</div>
     <div class="f"><label for="zp">Priorita při překryvu (vyšší vyhrává)</label><input id="zp" type="number" value="${+(z.prio||0)}"></div>
-    <div class="row"><button class="btn d s" id="zd">Smazat zónu</button><button class="btn p s" id="esv">Uložit zónu</button></div></div>`
-    :`<div class="row" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><button class="btn p s" id="esv">Uložit zónu</button></div>`;
-  $('#esv').onclick=()=>E.save($('#esv'));
+    <div class="row"><button class="btn d s" id="zd">Smazat zónu</button><button class="btn p s" id="esv">Uložit zónu</button></div></div>`:'';
   if(!z)return;
+  $('#esv').onclick=()=>E.save($('#esv'));
   $('#zn').oninput=e=>{z.name=e.target.value;edDraw();const g=$(`[data-sel="${CSS.escape(z.id)}"] .grow`);if(g)g.textContent=z.name};
-  $('#zo').onchange=e=>{snap();setOuts(z,e.target.value?[e.target.value,...outIds(z).filter(x=>x!==e.target.value)]:[]);edDraw();edList()};
   $('#zp').oninput=e=>{z.prio=+e.target.value||0;edDraw()};
-  $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;if(!s.zones.length)E.tool='draw';edDraw();edList()};
+  $('#zd').onclick=()=>{snap();s.zones=s.zones.filter(x=>x!==z);E.sel=null;if(!s.zones.length)E.tool='draw';edDraw();edList();E.save({},'Zóna smazána.')};
 }
 function addZone(pts){snap();const s=E.sc,free=(s.codes||[]).find(c=>!s.zones.some(z=>z.out===c.id));
   const z={id:'z'+rid(),name:'Zóna '+(s.zones.length+1),prio:s.zones.length,pts:pts.map(p=>p.map(v=>+(+v).toFixed(4))),color:COLORS[s.zones.length%8]};if(free)setOuts(z,[free.id]);
