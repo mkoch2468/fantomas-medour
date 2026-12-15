@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.8 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.9 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -910,7 +910,7 @@ function viewEditor(id){
   if(!E||E.id!==id)E={id,sc:JSON.parse(JSON.stringify(p)),tool:(p.zones||[]).length?'move':'draw',sel:null,draft:[],undo:[],seeds:[],auto:null,tr:null,hov:null,snapI:-1};
   const s=E.sc;
   v.innerHTML=`<div class="edgrid"><div>
-    <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b><button class="btn p" id="esv">Uložit zóny</button></div>
+    <div class="row" style="margin-bottom:8px"><button class="btn s" id="eb">← Zpět do Nastavení</button><b class="grow">Zóny: ${esc(s.name)}</b></div>
     <div class="tbar"><button class="btn s" data-t="auto">Detekovat zónu automaticky</button><label for="atol">Citlivost</label><input type="range" id="atol" min="8" max="90" value="${LS.get('fm.atol',32)}"><span class="acts"><button class="btn s p" id="aok">Použít zónu</button><button class="btn s" id="acan">Zrušit návrh</button></span></div>
     <p class="hint">Ťukni doprostřed objektu. Aplikace najde jeho obrys podle barev; Citlivost určuje, jak daleko se oblast rozlije (platí i pro nástroj Podle obrysu). Každé další ťuknutí přidá k návrhu další část. <b id="ainfo"></b></p>
     <div class="tbar"><button class="btn s" data-t="draw">Kreslit</button><button class="btn s" data-t="trace">Podle obrysu</button><button class="btn s" data-t="hv">Vodorovně / Vertikálně</button><button class="btn s" data-t="perp">Kolmo</button><button class="btn s" data-t="move">Posun</button><button class="btn s" id="und" title="Zpět o krok (Ctrl+Z)" aria-label="Zpět o krok">↶</button></div>
@@ -921,7 +921,7 @@ function viewEditor(id){
   const leave=()=>{E=null;location.hash='projekt';openSet('projekt',id)};
   for(const b of $$('[data-t]'))b.onclick=()=>{const t=b.dataset.t;if(!DRAWT.includes(t)){E.draft=[];E.tr=null}E.tool=t;E.hov=null;E.snapI=-1;edDraw()};
   $('#und').onclick=undo;
-  $('#esv').onclick=async()=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));$('#esv').disabled=true;if(await saveProj(q))toast('Zóny uloženy.');$('#esv').disabled=false};
+  E.save=async b=>{const q0=proj(id);if(!q0)return;const q=JSON.parse(JSON.stringify(q0));q.zones=JSON.parse(JSON.stringify(s.zones));b.disabled=true;if(await saveProj(q))toast('Zóny uloženy.');b.disabled=false};
   $('#atol').oninput=e=>{LS.set('fm.atol',+e.target.value);if(E.tool==='auto'&&E.seeds.length)runAuto()};
   $('#acan').onclick=()=>{E.auto=null;E.seeds=[];$('#ainfo').textContent='';edDraw()};
   $('#aok').onclick=()=>{if(!E.auto)return;const pts=E.auto;E.auto=null;E.seeds=[];$('#ainfo').textContent='';addZone(pts)};
@@ -972,7 +972,9 @@ function edList(){
     <div class="f"><label for="zo">Výstup z číselníku</label><select id="zo"><option value="">— bez výstupu —</option>${(s.codes||[]).map(c=>`<option value="${esc(c.id)}" ${z.out===c.id?'selected':''}>${esc(c.name)}${c.code?' ('+esc(c.code)+')':''}</option>`).join('')}</select>
       ${(s.codes||[]).length?'':'<span class="mut" style="font-size:13px">Číselník je prázdný – položky přidáš v Nastavení → Projekt.</span>'}</div>
     <div class="f"><label for="zp">Priorita při překryvu (vyšší vyhrává)</label><input id="zp" type="number" value="${+(z.prio||0)}"></div>
-    <button class="btn d s" id="zd">Smazat zónu</button></div>`:'';
+    <div class="row"><button class="btn d s" id="zd">Smazat zónu</button><button class="btn p s" id="esv">Uložit zónu</button></div></div>`
+    :`<div class="row" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><button class="btn p s" id="esv">Uložit zónu</button></div>`;
+  $('#esv').onclick=()=>E.save($('#esv'));
   if(!z)return;
   $('#zn').oninput=e=>{z.name=e.target.value;edDraw();const g=$(`[data-sel="${CSS.escape(z.id)}"] .grow`);if(g)g.textContent=z.name};
   $('#zo').onchange=e=>{snap();setOuts(z,e.target.value?[e.target.value,...outIds(z).filter(x=>x!==e.target.value)]:[]);edDraw();edList()};
