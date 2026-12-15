@@ -10,7 +10,7 @@ Výchozí ukázková scéna: fotka se dvěma auty, kde **Citroën = Fantomas** a
 
 | Cesta | Popis |
 |---|---|
-| `index.html` | **Aplikace 3.6** – lišta (logo, projekt a jméno, Záznamy, Přehledy, Nastavení), pod ní obrázek přes celou plochu. Nastavení: Osoba (úrovně, hesla, anonymizace), Projekt, Ukládání dat (včetně výběru úložiště), Výstupy. |
+| `index.html` | **Aplikace 3.7** – lišta (logo, projekt a jméno, Záznamy, Přehledy, Nastavení), pod ní obrázek přes celou plochu. Nastavení: Osoba (úrovně, hesla, anonymizace), Projekt, Ukládání dat (včetně výběru úložiště). Export a mazání záznamů je v Záznamech. |
 | `server/` | Vzorový server REST API pro SQL databázi (MS SQL, PostgreSQL, MySQL, SQLite) |
 | `NASAZENI.md` | Návod k nasazení ve firmě a napojení na Excel, Google Sheets nebo SQL |
 | `config.example.json` | Vzor souboru `config.json`, kterým firma nastaví úložiště všem zařízením |

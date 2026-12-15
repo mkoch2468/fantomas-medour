@@ -154,7 +154,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;bor
 
 <div class="ov" id="set"><div class="sheet" role="dialog" aria-label="Nastavení">
   <nav class="snav" id="snav"><h2>Nastavení</h2>
-    <button data-sp="osoba">Osoba</button><button data-sp="projekt">Projekt</button><button data-sp="ukladani">Ukládání dat</button><button data-sp="vystupy">Výstupy</button></nav>
+    <button data-sp="osoba">Osoba</button><button data-sp="projekt">Projekt</button><button data-sp="ukladani">Ukládání dat</button></nav>
   <div class="sbody"><button class="btn s sx" id="sclose" aria-label="Zavřít">✕</button><div id="spanel"></div></div>
 </div></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.6 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.7 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -651,7 +651,7 @@ function confirmBox(text,yes,lbl='Odebrat'){return `<div class="card" style="mar
 function renderPanel(){
   for(const b of $$('[data-sp]'))b.classList.toggle('on',b.dataset.sp===setState.sec);
   const P=$('#spanel');
-  ({osoba:panelPeople,projekt:P=>setState.proj?panelProject(P):panelProjects(P),ukladani:panelStorage,vystupy:panelOutputs})[setState.sec](P);
+  ({osoba:panelPeople,projekt:P=>setState.proj?panelProject(P):panelProjects(P),ukladani:panelStorage})[setState.sec](P);
 }
 /* Osoba */
 function panelPeople(P){
@@ -856,30 +856,6 @@ async function migrate(T,msg){
   for(let a=0;a<all.length;a+=500){msg(`Záznamy ${Math.min(a+500,all.length)}/${all.length}…`);await T.addItems(all.slice(a,a+500))}
   return `Hotovo: ${S.scenes.length} projektů, ${S.people.length} osob, ${all.length} nových záznamů. Teď klikni na Uložit a použít.`;
 }
-/* Výstupy */
-const hasCode=i=>{if(i.zc)return true;const p=proj(i.s);return !!p&&(p.codes||[]).some(c=>c.name===i.zn)};
-function noCode(){let n=0;const docs=[];for(const d of S.recs){const it=d.items||[],keep=it.filter(hasCode);if(keep.length!==it.length){n+=it.length-keep.length;docs.push({d,keep})}}
-  const q=LS.get('fm.queue',[]),qk=q.filter(hasCode);n+=q.length-qk.length;return{n,docs,qk}}
-function panelOutputs(P){
-  const rows=filtered(),show=rows.slice(0,100);
-  P.innerHTML=`<h3>Výstupy</h3><p class="mut">Záznamy k exportu do Excelu. Grafy najdeš v Přehledech.</p>${filterBar(true)}
-  <div class="row" style="margin-bottom:10px"><span class="grow"><b>${rows.length}</b> záznamů</span><button class="btn s p" id="csv">Stáhnout CSV</button><button class="btn s" id="cp">Kopírovat</button><a class="btn s" href="#prehledy" id="tost">Přehledy</a></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Čas</th><th>Osoba</th><th>Projekt</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
-  ${show.map(i=>`<tr><td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>'}
-  </tbody></table></div>${rows.length>100?'<p class="mut">Zobrazeno posledních 100, export obsahuje všechny.</p>':''}
-  ${S.admin?`<div class="sec"><h3 style="font-size:16px">Údržba dat</h3><p class="mut" style="margin:4px 0 8px">Záznamy bez hodnoty z číselníku (např. „Mimo zónu“ nebo zóna bez položek) za posledních 95 dní: <b>${noCode().n}</b></p>
-   ${setState.confirm==='purge'?confirmBox(`Smazat <b>${noCode().n}</b> záznamů bez hodnoty z číselníku? Smazání nejde vrátit.`,'purge','Smazat'):`<button class="btn s d" id="purge" ${noCode().n?'':'disabled'}>Smazat záznamy bez hodnoty z číselníku</button>`}</div>`:''}`;
-  bindFilters(P,renderPanel);
-  if($('#purge'))$('#purge').onclick=()=>{setState.confirm='purge';renderPanel()};
-  if(P.querySelector('[data-cn]'))P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()};
-  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const ids=items().filter(i=>!hasCode(i)).map(i=>i.id),r=await deleteRecords(ids);
-    setState.confirm=null;toast(r.ok?`Smazáno ${r.n} záznamů.`:'Část záznamů se nepodařilo smazat.');renderPanel()};
-  $('#tost').onclick=closeSet;
-  const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
-  $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
-  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
-}
-
 /* ---------- Zóna – Číselník: přiřazení položek číselníku k zónám ---------- */
 let CZ=null;
 function viewCodes(id){
