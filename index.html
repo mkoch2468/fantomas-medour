@@ -181,7 +181,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.15 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.16 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -419,6 +419,7 @@ const recsOf=id=>items().filter(i=>i.p===id).length;
 async function recsOfAll(id){let n=LS.get('fm.queue',[]).filter(i=>i.p===id).length;const docs=await B.allRecs();for(const d of docs)for(const i of d.items||[])if(i.p===id)n++;return n}
 const isLastAdmin=p=>roleOf(p)==='admin'&&p.active!==false&&admins().length===1;
 const hasAdmins=()=>S.people.some(p=>p.active!==false&&p.role==='admin'&&p.pw);
+const unprotected=()=>hasAdmins()?'':`<div class="card" style="border-color:var(--bad);background:#fdecec;margin-bottom:12px"><b>Nastavení zatím není chráněné heslem.</b> Dokud žádná osoba nemá úroveň Admin a nastavené heslo, ${HOST==='Claude'?'může Nastavení otevřít každý, kdo smí tento artefakt upravovat':'může Nastavení otevřít kdokoli, kdo má aplikaci otevřenou'}. V části Osoba nastav sobě úroveň <b>Admin</b> a <b>Nastavit heslo</b>.</div>`;
 const canSettings=()=>hasAdmins()?!!person&&roleOf(person)==='admin':S.admin;
 const H10=10*3600*1000;
 const canDel=i=>person?roleOf(person)==='admin'||(i.p===person.id&&Date.now()-Date.parse(i.t)<=H10):canSettings();
@@ -701,7 +702,7 @@ function panelPeople(P){
     if(setState.anon&&setState.anon.id===p.id)h+=`<div class="card" style="border-color:var(--bad);margin:0 0 10px"><b>Anonymizovat osobu ${esc(p.name)}?</b><p style="margin:6px 0">Ve všech jejích záznamech (${setState.anon.n}) se jméno nahradí textem „Anonymní“ a osoba se odebere ze seznamu. Statistiky zůstanou zachované. <b>Tento krok nelze vrátit.</b></p><div class="row"><button class="btn s d" id="anY">Anonymizovat</button><button class="btn s" id="anN">Zrušit</button></div></div>`;
     if(setState.confirm===p.id)h+=confirmBox(`Odebrat osobu <b>${esc(p.name)}</b>? Nemá žádné záznamy.`,p.id);
     return h};
-  P.innerHTML=`<h3>Osoba</h3><p class="mut">Lidé, kteří zaznamenávají. Každý se při spuštění aplikace přihlásí svým jménem a heslem.</p>${ro()}
+  P.innerHTML=`${unprotected()}<h3>Osoba</h3><p class="mut">Lidé, kteří zaznamenávají. Každý se při spuštění aplikace přihlásí svým jménem a heslem.</p>${ro()}
   ${hasAdmins()?'':'<div class="card" style="border-color:#f5a524;margin:8px 0"><b>Zatím není žádný Admin s heslem.</b> Dokud ho nenastavíš, Nastavení není chráněné heslem. Nastav aspoň jedné osobě úroveň Admin a heslo.</div>'}
   <div>${ps.map(row).join('')||'<p class="mut">Zatím nikdo.</p>'}</div>
   ${ed?`<div class="row sec"><input id="np" placeholder="Jméno nové osoby" maxlength="60" class="grow" style="width:auto"><button class="btn p" id="ap">Přidat</button></div>`:''}
@@ -752,7 +753,7 @@ function panelPeople(P){
 /* Projekt – seznam */
 function panelProjects(P){
   const ps=S.scenes.map(norm).sort((a,b)=>(a.order??0)-(b.order??0));
-  P.innerHTML=`<h3>Projekt</h3><p class="mut">Každý projekt má název, jeden obrázek se zónami a číselník výstupů.</p>${ro()}
+  P.innerHTML=`${unprotected()}<h3>Projekt</h3><p class="mut">Každý projekt má název, jeden obrázek se zónami a číselník výstupů.</p>${ro()}
   <div>${ps.map(p=>`<div class="li"><img src="${esc(imgSrc(p))}" alt=""><span class="grow"><b>${esc(p.name)}</b><br><span class="mut">${(p.zones||[]).length} zón · ${(p.codes||[]).length} položek číselníku</span></span>
     ${S.admin?`<button class="btn s" data-op="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>${setState.confirm===p.id?confirmBox(`Odebrat projekt <b>${esc(p.name)}</b>? Zóny a číselník zmizí, uložené záznamy zůstanou.`,p.id):''}`).join('')||'<p class="mut">Zatím žádný projekt.</p>'}</div>
   ${S.admin?`<div class="sec"><label class="btn p" style="cursor:pointer">+ Nový projekt z obrázku<input type="file" id="nf" accept="image/*" hidden></label><p class="mut" style="font-size:14px">JPG, PNG, WebP nebo SVG. PDF výkres nejdřív ulož jako obrázek.</p></div>
@@ -824,7 +825,10 @@ async function importBackup(bk,msg){
   for(const sc of bk.scenes||[]){const{id,...d}=sc;msg(`Projekty ${++i}/${bk.scenes.length}…`);
     if(/^data:/.test(d.img||'')){if(S.mode==='db'&&S.assets){const a=await S.assets.upload(await blob(d.img));d.img=a.url||('/_blob/'+a.id);d.asset=a.id}else if(B.upload){d.img=await B.upload(await blob(d.img));d.asset=''}}
     await B.put('scenes',id,d)}
-  msg('Osoby…');for(const p of bk.people||[]){const{id,...d}=p;await B.put('people',id,d)}
+  msg('Osoby…');for(const p of bk.people||[]){const{id,...d}=p,ex=S.people.find(x=>x.id===id);
+    if(ex){for(const k of['role','pw','projects','created'])if(d[k]==null&&ex[k]!=null)d[k]=ex[k];
+      if(ex.role==='admin'&&ex.pw&&d.role!=='admin'&&isLastAdmin(ex)){d.role='admin';d.pw=ex.pw}}
+    await B.put('people',id,d)}
   if(bk.settings&&Object.keys(bk.settings).length)await B.put('settings','app',bk.settings);
   msg('Záznamy…');const have=new Set();for(const d of await B.allRecs())for(const x of d.items||[])have.add(x.id);
   const nw=(bk.records||[]).filter(x=>x&&x.id&&x.t&&!have.has(x.id));
@@ -852,7 +856,7 @@ function panelStorage(P){
     sheets:fld('client','ID klienta Google OAuth','….apps.googleusercontent.com')+fld('sheet','Tabulka Google – ID nebo odkaz','https://docs.google.com/spreadsheets/d/…')+'<p class="mut" style="font-size:14px">Každý uživatel se přihlásí svým účtem Google a musí mít k tabulce přístup.</p>',
     claude:'<p class="mut" style="font-size:14px">Data jsou v databázi tohoto artefaktu na claude.ai.</p>',local:'<p class="mut" style="font-size:14px">Data zůstanou jen v tomto prohlížeči. Vhodné pro test.</p>'};
   const cfgJson=JSON.stringify({storage:Object.fromEntries(Object.entries(sel).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>[k,k==='key'?'DOPLŇ_KLÍČ_API':v]))},null,2);
-  P.innerHTML=`<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
+  P.innerHTML=`${unprotected()}<h3>Ukládání dat</h3><p class="mut">Jak probíhá uložení po ťuknutí a kam data odcházejí.</p>
   <div class="sec"><div class="f"><label for="sd">Odpočet před uložením (sekundy, 0 = hned)</label><input id="sd" type="number" min="0" max="60" value="${+c.delay}" ${S.admin?'':'disabled'} style="max-width:160px"></div>
    <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="sc" ${c.confirm===true?'checked':''} ${S.admin?'':'disabled'}> Nespouštět odpočet automaticky – uložit až tlačítkem Potvrdit</label>
    <div class="f"><label for="so">Ťuknutí mimo zóny</label><select id="so" ${S.admin?'':'disabled'} style="max-width:360px"><option value="ignore" ${c.outside!=='record'?'selected':''}>Ignorovat</option><option value="record" ${c.outside==='record'?'selected':''}>Zaznamenat jako „Mimo zónu“</option></select></div>
