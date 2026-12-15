@@ -67,9 +67,9 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 .pill.on{background:var(--acc);color:var(--on)}
 .capwrap{display:flex;gap:14px;justify-content:center;align-items:flex-start}.capwrap .stagewrap{flex:0 1 auto}
 .pick{width:300px;flex:none;padding:14px;max-height:calc(100dvh - var(--hh) - 48px);overflow:auto}
-.capwrap .stage img{max-width:calc(100vw - 350px)}
+.capwrap .stage img{max-width:none;max-height:none}
 .pick .idle{color:var(--mut);font-size:15px}.pick .idle b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
-@media(max-width:760px){.capwrap{flex-direction:column;align-items:center}.pick{width:100%;max-width:520px}.capwrap .stage img{max-width:100%}}
+@media(max-width:760px){.capwrap{flex-direction:column;align-items:center}.pick{width:100%;max-width:520px}}
 .stage polygon.pk{fill-opacity:.4!important;stroke-opacity:1!important;stroke-width:5;animation:pk 1s ease-in-out infinite alternate}@keyframes pk{from{fill-opacity:.18}to{fill-opacity:.45}}
 .opts{display:grid;gap:8px;margin:12px 0}
 .opt{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font-weight:600;text-align:start;width:100%}
@@ -181,7 +181,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.16 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.17 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -515,8 +515,9 @@ function viewCapture(force){
   const key=p.id+':'+(p.ver||0);
   if(!force&&v.dataset.cap===key){capCount(p);return}
   v.dataset.cap=key;LS.set('fm.last',p.id);clearInterval(timer);timer=null;PK=null;
-  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}
+  v.innerHTML=`<div class="capwrap" id="capwrap"><div class="stagewrap"><div class="stage ${showZ?'sz':''}" id="stage" data-w="${+p.w||0}" data-h="${+p.h||0}"><img src="${esc(imgSrc(p))}" alt="${esc(p.name)}">${zonesSvg(p)}
     <div class="ovl tl"><span class="pill" id="cnt"></span></div><div class="ovl tr"><button class="pill ${showZ?'on':''}" id="tz">Zóny</button></div></div></div><aside class="pick card" id="pick" aria-live="polite"></aside></div>`;
+  fitStage();$('#stage img').onload=fitStage;
   $('#tz').onclick=e=>{e.stopPropagation();showZ=!showZ;LS.set('fm.sz',showZ);$('#stage').classList.toggle('sz',showZ);$('#tz').classList.toggle('on',showZ)};
   $('#cnt').onclick=e=>{e.stopPropagation();location.hash='prehledy'};
   pickIdle();
@@ -562,6 +563,12 @@ function restartCd(){
   tick();timer=setInterval(tick,100);
 }
 function stopCd(msg){clearInterval(timer);timer=null;const tt=$('#cdt'),bb=$('#cdb');if(tt)tt.textContent=msg||'';if(bb)bb.style.width='0'}
+/* obrázek vždy vyplní celé volné místo (se zachovaným poměrem stran), nezávisle na rozlišení obrázku */
+function fitStage(){const st=$('#stage'),cw=$('#capwrap'),im=st&&st.querySelector('img');if(!st||!cw||!im)return;
+  const w=+st.dataset.w||im.naturalWidth,h=+st.dataset.h||im.naturalHeight;if(!w||!h)return;
+  const narrow=innerWidth<=760,availW=Math.max(120,cw.clientWidth-(narrow?0:314)),availH=Math.max(120,innerHeight-$('#hdr').offsetHeight-48-(narrow?0:0));
+  const k=Math.min(availW/w,availH/h);im.style.width=Math.floor(w*k)+'px';im.style.height=Math.floor(h*k)+'px'}
+let fitT=0;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitStage,60)});
 function pickIdle(){const a=$('#pick');if(a)a.innerHTML=`<div class="idle"><b>Ťukni do zóny na obrázku</b>${person?'Zobrazí se tu volby z číselníku a odpočet uložení.':'Nejdřív nahoře vyber své jméno.'}</div>`}
 function stopPick(){clearInterval(timer);timer=null;PK=null;$('#capwrap')?.classList.remove('on');pickIdle();for(const el of $$('#stage polygon.pk'))el.classList.remove('pk')}
 function commitPick(st){
