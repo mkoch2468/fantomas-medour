@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.3 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.4 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -252,7 +252,7 @@ const isLastAdmin=p=>roleOf(p)==='admin'&&p.active!==false&&admins().length===1;
 const hasAdmins=()=>S.people.some(p=>p.active!==false&&p.role==='admin'&&p.pw);
 const canSettings=()=>hasAdmins()?!!person&&roleOf(person)==='admin':S.admin;
 const H10=10*3600*1000;
-const canDel=i=>person?roleOf(person)==='admin'||Date.now()-Date.parse(i.t)<=H10:canSettings();
+const canDel=i=>person?roleOf(person)==='admin'||(i.p===person.id&&Date.now()-Date.parse(i.t)<=H10):canSettings();
 const allowedP=p=>!person||roleOf(person)==='admin'||!Array.isArray(person.projects)||!person.projects.length||person.projects.includes(p.id);
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function pwHash(pw,salt,it){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},k,256))}
@@ -428,7 +428,7 @@ function viewRecords(){
    ${adm?`<button class="btn s d" id="rdel" ${SEL.size?'':'disabled'}>Smazat vybrané${SEL.size?` (${SEL.size})`:''}</button>`:''}<button class="btn s" id="rcsv">Stáhnout CSV</button><button class="btn s" id="rcp">Kopírovat</button></div>
   <div class="card scroll"><table class="stack"><thead><tr>${adm?`<th style="width:40px"><input type="checkbox" id="rall" ${allOn?'checked':''} aria-label="Vybrat vše zobrazené"></th>`:''}<th>Čas</th><th>Osoba</th><th>Projekt</th><th>Zóna</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
   ${show.map(i=>`<tr>${adm?`<td>${canDel(i)?`<input type="checkbox" data-sel="${esc(i.id)}" ${SEL.has(i.id)?'checked':''} aria-label="Vybrat záznam">`:''}</td>`:''}<td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zz||'')}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||`<tr><td colspan="${adm?7:6}" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>`}
-  </tbody></table></div><p class="mut">${person?'':'Pro mazání se nejdřív přihlas (jméno v liště). '}Úroveň Osoba může mazat záznamy pouze do doby 10 hodin staré. Admin může mazat všechny záznamy.</p></div>`;
+  </tbody></table></div><p class="mut">${person?'':'Pro mazání se nejdřív přihlas (jméno v liště). '}Úroveň Osoba může mazat pouze své záznamy, a to jen do doby 10 hodin staré. Admin může mazat všechny záznamy.</p></div>`;
   bindFilters($('#view'),viewRecords);
   $('[data-rp]').onchange=e=>{F.rper=e.target.value;LS.set('fm.f2',F);viewRecords()};
   for(const[k,a]of[['rod','[data-rod]'],['rdo','[data-rdo]']]){const el=$(a);if(el)el.onchange=()=>{if(!el.value)return;F[k]=el.value;LS.set('fm.f2',F);viewRecords()}}
@@ -518,7 +518,7 @@ function panelPeople(P){
   ${hasAdmins()?'':'<div class="card" style="border-color:#f5a524;margin:8px 0"><b>Zatím není žádný Admin s heslem.</b> Dokud ho nenastavíš, Nastavení není chráněné heslem. Nastav aspoň jedné osobě úroveň Admin a heslo.</div>'}
   <div>${ps.map(row).join('')||'<p class="mut">Zatím nikdo.</p>'}</div>
   ${ed?`<div class="row sec"><input id="np" placeholder="Jméno nové osoby" maxlength="60" class="grow" style="width:auto"><button class="btn p" id="ap">Přidat</button></div>`:''}
-  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat záznamy pouze do doby 10 hodin staré. Vždy musí zůstat aspoň jeden Admin – jediného Admina nelze odebrat, změnit na Osobu ani mu odebrat heslo. Osobu, na kterou jsou navázané záznamy, nelze odebrat. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
+  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat pouze své záznamy, a to jen do doby 10 hodin staré. Vždy musí zůstat aspoň jeden Admin – jediného Admina nelze odebrat, změnit na Osobu ani mu odebrat heslo. Osobu, na kterou jsou navázané záznamy, nelze odebrat. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
   if(!ed)return;
   const put=async(id,f)=>{const p=S.people.find(x=>x.id===id);if(!p)return false;const{id:_,...d}=p,n=JSON.parse(JSON.stringify(d));f(n);
     const prev=person;if(person&&person.id===id)person={id,...n};else if((!person||roleOf(person)!=='admin')&&n.role==='admin'&&n.pw&&n.active!==false)person={id,...n};
