@@ -31,7 +31,7 @@ label.row{flex-wrap:nowrap}.mut{color:var(--mut)}.row{display:flex;gap:10px;flex
 
 <style>
 header{background:var(--nav);color:#e6ebf0;position:sticky;top:0;z-index:10}
-header .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 16px;max-width:1600px;margin:0 auto}
+header .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:12px;align-items:center;padding:8px 16px;max-width:1600px;margin:0 auto}
 header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:block}
 .mid{display:grid;justify-items:start;gap:0}
 .mid button{background:none;border:0;color:inherit;cursor:pointer;padding:2px 6px;border-radius:8px;text-align:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -47,6 +47,7 @@ header .logo{display:block;cursor:pointer}header .logo img{height:30px;display:b
 <header id="hdr"><div class="in">
   <a class="logo" href="#projekt" aria-label="Úvodní strana"><img src="data:image/png;base64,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" alt="OptiCen"></a>
   <div class="mid"><button id="bproj" title="Vybrat projekt">Projekt ▾</button><button id="bname" class="none" title="Vybrat jméno">Vyber jméno ▾</button></div>
+  <a class="hb" id="brec" href="#zaznamy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Záznamy</span></a>
   <a class="hb" id="bstat" href="#prehledy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Přehledy</span></a>
   <button class="hb" id="bset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Nastavení</span><i class="dot" id="sdot"></i></button>
 </div></header>
@@ -172,7 +173,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='2.8 · 14. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='2.9 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -272,7 +273,7 @@ const stl={ok:'Uloženo',zrus:'Zrušeno',ne:'Odmítnuto'};
 function headerUi(){
   const p=cur();$('#bproj').textContent=(p?p.name:'Vyber projekt')+' ▾';
   $('#bname').textContent=(person?person.name:'Vyber jméno')+' ▾';$('#bname').classList.toggle('none',!person);
-  const r=route();$('#bstat').classList.toggle('on',r==='prehledy');
+  const r=route();$('#bstat').classList.toggle('on',r==='prehledy');$('#brec').classList.toggle('on',r==='zaznamy');
 }
 function modal(h){$('#dlg').innerHTML=h;$('#ov').classList.add('open')}
 function closeM(){$('#ov').classList.remove('open')}
@@ -302,6 +303,7 @@ function render(force){
   if(r.startsWith('editor-')){if(force||!E)viewEditor(r.slice(7));return}
   if(r.startsWith('ciselnik-')){if(force||!v.contains(document.activeElement))viewCodes(r.slice(9));return}
   if(r==='prehledy'){if(force||!v.contains(document.activeElement))viewStats();return}
+  if(r==='zaznamy'){if(force||!v.contains(document.activeElement)||document.activeElement.type==='checkbox')viewRecords();return}
   viewCapture(force);
   if($('#set').classList.contains('open')&&!$('#spanel').contains(document.activeElement)&&!setState.edit)renderPanel();
 }
@@ -370,6 +372,41 @@ function commitPick(st){
   if(!PK)return;const{p,z,x,y,os,sel}=PK,chosen=os.filter(o=>sel.has(o.id)),list=chosen.length?chosen:[null],t=nowIso(),g=rid();
   for(const o of list)addRecord({id:rid(),g,t,p:person.id,pn:person.name,s:p.id,sn:p.name,z:z?z.id:null,zz:z?z.name:'',zn:o?o.name:(z?z.name:'Mimo zónu'),zc:o?.code||'',c:'',x,y,v:p.ver||1,st});
   stopPick();if(st==='ok')toast('Uloženo: '+list.map(o=>o?o.name:(z?z.name:'Mimo zónu')).join(', '));capCount(p);
+}
+
+/* ---------- Záznamy: seznam s filtry a mazáním ---------- */
+const SEL=new Set();
+async function deleteRecords(ids){
+  const del=new Set(ids);let ok=true,n=0;
+  for(const d of S.recs){const it=d.items||[],keep=it.filter(i=>!del.has(i.id));if(keep.length===it.length)continue;n+=it.length-keep.length;
+    const{id,...data}=d;try{await B.put('rec',id,{...data,items:keep})}catch(e){ok=false}}
+  const q=LS.get('fm.queue',[]),qk=q.filter(i=>!del.has(i.id));n+=q.length-qk.length;LS.set('fm.queue',qk);mine=null;syncUi();
+  return{ok,n};
+}
+function viewRecords(){
+  const o=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`;
+  const base=filtered(),outs=[...new Set(base.map(i=>i.zn))].sort((a,b)=>a.localeCompare(b,'cs'));
+  if(F.vz&&!outs.includes(F.vz))F.vz='';
+  const rows=base.filter(i=>!F.vz||i.zn===F.vz),show=rows.slice(0,300),ids=new Set(rows.map(i=>i.id));
+  for(const id of [...SEL])if(!ids.has(id))SEL.delete(id);
+  const allOn=show.length&&show.every(i=>SEL.has(i.id)),adm=S.admin;
+  $('#view').innerHTML=`<div class="wrap"><div class="row"><h2 class="grow" style="font-size:28px">Záznamy</h2><a class="btn s" href="#projekt">← Zpět k obrázku</a></div>
+  <div class="row" style="margin:12px 0 0">${filterBar(true).replace('<div class="row" style="margin:12px 0">','').replace(/<\/div>$/,'')}<select data-vz style="width:auto">${o('','Všechny výstupy',F.vz||'')}${outs.map(z=>o(z,z,F.vz||'')).join('')}</select></div>
+  <div class="row" style="margin:12px 0"><span class="grow"><b>${rows.length}</b> záznamů${rows.length>300?' · zobrazeno posledních 300':''}${adm&&SEL.size?` · vybráno <b>${SEL.size}</b>`:''}</span>
+   ${adm?`<button class="btn s d" id="rdel" ${SEL.size?'':'disabled'}>Smazat vybrané${SEL.size?` (${SEL.size})`:''}</button>`:''}<button class="btn s" id="rcsv">Stáhnout CSV</button><button class="btn s" id="rcp">Kopírovat</button></div>
+  <div class="card scroll"><table class="stack"><thead><tr>${adm?`<th style="width:40px"><input type="checkbox" id="rall" ${allOn?'checked':''} aria-label="Vybrat vše zobrazené"></th>`:''}<th>Čas</th><th>Osoba</th><th>Projekt</th><th>Zóna</th><th>Výstup</th><th>Stav</th></tr></thead><tbody>
+  ${show.map(i=>`<tr>${adm?`<td><input type="checkbox" data-sel="${esc(i.id)}" ${SEL.has(i.id)?'checked':''} aria-label="Vybrat záznam"></td>`:''}<td>${esc(fmt(i.t))}${i.pending?' ⏳':''}</td><td>${esc(i.pn)}</td><td>${esc(i.sn)}</td><td>${esc(i.zz||'')}</td><td>${esc(i.zn)}</td><td><span class="tag ${i.st==='ok'?'':'x'}">${esc(stl[i.st]||i.st)}</span></td></tr>`).join('')||`<tr><td colspan="${adm?7:6}" class="mut">Pro tento filtr nejsou žádné záznamy.</td></tr>`}
+  </tbody></table></div>${adm?'':'<p class="mut">Mazat záznamy může jen správce (úroveň Editor).</p>'}</div>`;
+  bindFilters($('#view'),viewRecords);
+  $('[data-vz]').onchange=e=>{F.vz=e.target.value;LS.set('fm.f2',F);viewRecords()};
+  for(const c of $$('[data-sel]'))c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);viewRecords()};
+  if($('#rall'))$('#rall').onchange=e=>{for(const i of show)e.target.checked?SEL.add(i.id):SEL.delete(i.id);viewRecords()};
+  if($('#rdel'))$('#rdel').onclick=()=>{const n=SEL.size;if(!n)return;
+    modal(`<h3>Smazat ${n} ${n===1?'záznam':n<5?'záznamy':'záznamů'}?</h3><p>Vybrané záznamy zmizí ze seznamu, přehledů i exportu. Smazání nejde vrátit.</p><div class="row"><button class="btn" id="mn">Ne</button><button class="btn d" id="my">Smazat</button></div>`);
+    $('#mn').onclick=closeM;$('#my').onclick=async()=>{closeM();const r=await deleteRecords([...SEL]);SEL.clear();toast(r.ok?`Smazáno ${r.n} záznamů.`:'Část záznamů se nepodařilo smazat.');viewRecords()}};
+  const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
+  $('#rcsv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
+  $('#rcp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
 }
 
 /* ---------- přehledy ---------- */
@@ -539,9 +576,8 @@ function panelOutputs(P){
   bindFilters(P,renderPanel);
   if($('#purge'))$('#purge').onclick=()=>{setState.confirm='purge';renderPanel()};
   if(P.querySelector('[data-cn]'))P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()};
-  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const{n,docs,qk}=noCode();let ok=true;
-    for(const{d,keep}of docs){const{id,...data}=d;try{await B.put('rec',id,{...data,items:keep})}catch(e){ok=false}}
-    LS.set('fm.queue',qk);mine=null;setState.confirm=null;toast(ok?`Smazáno ${n} záznamů.`:'Část záznamů se nepodařilo smazat.');syncUi();renderPanel()};
+  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const ids=items().filter(i=>!hasCode(i)).map(i=>i.id),r=await deleteRecords(ids);
+    setState.confirm=null;toast(r.ok?`Smazáno ${r.n} záznamů.`:'Část záznamů se nepodařilo smazat.');renderPanel()};
   $('#tost').onclick=closeSet;
   const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
   $('#csv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
