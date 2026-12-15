@@ -143,6 +143,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;bor
 .sx{position:absolute;top:12px;right:12px}
 .sbody h3{font-size:22px;margin:0 50px 6px 0}
 .sec{border-top:1px solid var(--line);padding:14px 0}
+.psec{border:1px solid var(--line);border-radius:12px;padding:0 16px 14px;margin:16px 0;background:var(--card);box-shadow:0 1px 3px #0000000f}
+.psec>h3:first-child{margin:0 -16px 12px;padding:10px 16px 10px 13px;border-left:4px solid var(--acc);border-bottom:1px solid var(--line);background:var(--acc2);border-radius:11px 11px 0 0;font-size:17px}
 .li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .li:first-child{border-top:0}
 .li img{width:72px;height:50px;object-fit:cover;border-radius:6px}
@@ -176,7 +178,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.11 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.12 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -761,16 +763,16 @@ function panelProject(P){
   const p=proj(setState.proj);if(!p){setState.proj=null;return panelProjects(P)}
   const e=setState.edit;
   P.innerHTML=`<button class="btn s" id="pb">← Projekty</button>
-  <div class="sec" style="border:0"><h3>Název</h3>
+  <div class="psec"><h3>Název</h3>
    ${e==='name'?`<div class="row" style="margin-top:8px"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
    :`<div class="li" style="border:0"><b class="grow" style="font-size:20px">${esc(p.name)}</b><button class="btn s" id="en">Upravit</button></div>`}</div>
-  <div class="sec"><h3>Obrázek</h3>
+  <div class="psec"><h3>Obrázek</h3>
    <div class="li" style="border:0"><img src="${esc(imgSrc(p))}" alt="" style="width:160px;height:110px"><span class="grow mut">${p.w}×${p.h} px</span>
    <label class="btn s" style="cursor:pointer">Změnit obrázek<input type="file" id="cf" accept="image/*" hidden></label></div>
    <h3 style="font-size:16px;margin-top:6px">Zóny</h3>
    <div>${(p.zones||[]).map(z=>{const os=outsOf(p,z);return `<div class="li" style="align-items:flex-start"><span class="sw" style="background:${esc(zcol(p,z))};margin-top:4px"></span><span class="grow"><b>${esc(z.name)}</b>${codeLines(os)}</span></div>`}).join('')||'<p class="mut">Zatím žádná zóna.</p>'}</div>
    <div class="row" style="margin-top:8px"><button class="btn p" id="ez">Kreslit a upravit zóny</button><button class="btn" id="ezc">Zóna – Číselník</button></div></div>
-  <div class="sec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna může mít jednu nebo více položek.</p>
+  <div class="psec"><h3>Číselník</h3><p class="mut" style="margin:4px 0">Výstupy, které se ukládají do záznamu. Každá zóna může mít jednu nebo více položek.</p>
    <div>${(p.codes||[]).map(c=>e==='c:'+c.id?`<div class="li"><input id="cn" value="${esc(c.name)}" placeholder="Název" maxlength="60" style="flex:2;width:auto"><input id="cc" value="${esc(c.code||'')}" placeholder="Kód" maxlength="20" style="flex:1;width:auto">
        <div class="cols" style="width:100%">${COLORS.map(k=>`<button data-k="${k}" class="${c.color===k?'on':''}" style="background:${k}" aria-label="Barva"></button>`).join('')}</div><button class="btn s p" id="csave">Uložit</button><button class="btn s" id="ecan">Zrušit</button></div>`
      :`<div class="li"><span class="sw" style="background:${esc(c.color)}"></span><span class="grow"><b>${esc(c.name)}</b>${c.code?` <span class="mut">· ${esc(c.code)}</span>`:''}</span><button class="btn s" data-ce="${esc(c.id)}">Upravit</button><button class="btn s d" data-crm="${esc(c.id)}">Odebrat</button></div>${setState.confirm==='c:'+c.id?confirmBox(`Odebrat položku <b>${esc(c.name)}</b>? Zóny s tímto výstupem zůstanou bez výstupu.`,c.id):''}`).join('')||'<p class="mut">Číselník je prázdný.</p>'}</div>
