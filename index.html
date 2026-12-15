@@ -174,7 +174,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.0 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.1 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -241,6 +241,8 @@ function norm(p){ // starší projekty bez číselníku: číselník vznikne z n
 }
 const proj=id=>{const p=S.scenes.find(s=>s.id===id);return p?norm(p):null};
 const roleOf=p=>p&&p.role==='admin'?'admin':'osoba';
+const admins=()=>S.people.filter(p=>p.active!==false&&p.role==='admin');
+const isLastAdmin=p=>roleOf(p)==='admin'&&p.active!==false&&admins().length===1;
 const hasAdmins=()=>S.people.some(p=>p.active!==false&&p.role==='admin'&&p.pw);
 const canSettings=()=>hasAdmins()?!!person&&roleOf(person)==='admin':S.admin;
 const H10=10*3600*1000;
@@ -484,13 +486,13 @@ function panelPeople(P){
   const pjLabel=p=>!Array.isArray(p.projects)||!p.projects.length?'všechny':`${p.projects.filter(id=>allP.some(s=>s.id===id)).length} z ${allP.length}`;
   const row=p=>{
     if(e==='n:'+p.id)return `<div class="li"><input id="ein" value="${esc(p.name)}" maxlength="60" class="grow" style="width:auto"><button class="btn s p" id="esave">Uložit</button><button class="btn s" data-x>Zrušit</button></div>`;
-    let h=`<div class="li"><span class="grow" style="min-width:140px"><b>${esc(p.name)}</b>${p.active===false?' <span class="mut">· neaktivní</span>':''}<br><span class="tag ${p.pw?'':'x'}" style="margin-top:4px">${p.pw?'Heslo nastaveno':'Heslo nenastaveno'}</span></span>
-      <select data-role="${esc(p.id)}" ${ed?'':'disabled'} style="width:auto" aria-label="Úroveň"><option value="admin" ${roleOf(p)==='admin'?'selected':''}>Admin</option><option value="osoba" ${roleOf(p)==='osoba'?'selected':''}>Osoba</option></select>
-      ${ed?`<button class="btn s" data-pw="${esc(p.id)}">${p.pw?'Změnit heslo':'Nastavit heslo'}</button><button class="btn s" data-pj="${esc(p.id)}">Projekty: ${pjLabel(p)}</button><button class="btn s" data-ed="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}">Odebrat</button>`:''}</div>`;
+    let h=`<div class="li"><span class="grow" style="min-width:140px"><b>${esc(p.name)}</b>${p.active===false?' <span class="mut">· neaktivní</span>':''}<br><span class="tag ${p.pw?'':'x'}" style="margin-top:4px">${p.pw?'Heslo nastaveno':'Heslo nenastaveno'}</span>${isLastAdmin(p)?' <span class="tag" style="margin-top:4px">Jediný Admin – nelze odebrat</span>':''}</span>
+      <select data-role="${esc(p.id)}" ${ed&&!isLastAdmin(p)?'':'disabled'} title="${isLastAdmin(p)?'Musí zůstat aspoň jeden Admin':''}" style="width:auto" aria-label="Úroveň"><option value="admin" ${roleOf(p)==='admin'?'selected':''}>Admin</option><option value="osoba" ${roleOf(p)==='osoba'?'selected':''}>Osoba</option></select>
+      ${ed?`<button class="btn s" data-pw="${esc(p.id)}">${p.pw?'Změnit heslo':'Nastavit heslo'}</button><button class="btn s" data-pj="${esc(p.id)}">Projekty: ${pjLabel(p)}</button><button class="btn s" data-ed="${esc(p.id)}">Upravit</button><button class="btn s d" data-rm="${esc(p.id)}" ${isLastAdmin(p)?'disabled title="Musí zůstat aspoň jeden Admin"':''}>Odebrat</button>`:''}</div>`;
     if(e==='pw:'+p.id)h+=`<form class="card" id="pwf" style="margin:0 0 10px;display:grid;gap:8px"><b>${p.pw?'Změna hesla':'Nastavení hesla'} – ${esc(p.name)}</b>
       <input type="password" id="pw1" autocomplete="new-password" placeholder="Nové heslo (aspoň 4 znaky)" aria-label="Nové heslo"><input type="password" id="pw2" autocomplete="new-password" placeholder="Nové heslo znovu" aria-label="Nové heslo znovu">
       <span id="pwerr" style="color:var(--bad);font-size:14px"></span>
-      <div class="row"><button class="btn s p">Uložit heslo</button><button type="button" class="btn s" data-x>Zrušit</button>${p.pw?'<button type="button" class="btn s d" id="pwdel">Odebrat heslo</button>':''}</div>
+      <div class="row"><button class="btn s p">Uložit heslo</button><button type="button" class="btn s" data-x>Zrušit</button>${p.pw&&!isLastAdmin(p)?'<button type="button" class="btn s d" id="pwdel">Odebrat heslo</button>':''}</div>
       <span class="mut" style="font-size:13px">Heslo se ukládá jen jako zašifrovaný otisk, nikdo ho nepřečte. Při zapomenutí ho Admin nastaví znovu.</span></form>`;
     if(e==='pj:'+p.id){const sel=Array.isArray(p.projects)&&p.projects.length?p.projects:[];
       h+=`<div class="card" style="margin:0 0 10px"><b>Projekty, na kterých může ${esc(p.name)} pracovat</b>${roleOf(p)==='admin'?'<p class="mut" style="margin:4px 0">Admin vidí vždy všechny projekty; výběr platí, když bude mít úroveň Osoba.</p>':''}
@@ -503,7 +505,7 @@ function panelPeople(P){
   ${hasAdmins()?'':'<div class="card" style="border-color:#f5a524;margin:8px 0"><b>Zatím není žádný Admin s heslem.</b> Dokud ho nenastavíš, Nastavení není chráněné heslem. Nastav aspoň jedné osobě úroveň Admin a heslo.</div>'}
   <div>${ps.map(row).join('')||'<p class="mut">Zatím nikdo.</p>'}</div>
   ${ed?`<div class="row sec"><input id="np" placeholder="Jméno nové osoby" maxlength="60" class="grow" style="width:auto"><button class="btn p" id="ap">Přidat</button></div>`:''}
-  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat záznamy pouze do doby 10 hodin staré. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
+  <div class="sec mut" style="font-size:14px"><b style="color:var(--ink)">Poznámka:</b> Úroveň Osoba může mazat záznamy pouze do doby 10 hodin staré. Vždy musí zůstat aspoň jeden Admin – jediného Admina nelze odebrat, změnit na Osobu ani mu odebrat heslo. Osoba nemá přístup do Nastavení. Admin má přístup do Nastavení a může mazat všechny záznamy.</div>`;
   if(!ed)return;
   const put=async(id,f)=>{const p=S.people.find(x=>x.id===id);if(!p)return false;const{id:_,...d}=p,n=JSON.parse(JSON.stringify(d));f(n);
     const prev=person;if(person&&person.id===id)person={id,...n};else if((!person||roleOf(person)!=='admin')&&n.role==='admin'&&n.pw&&n.active!==false)person={id,...n};
@@ -513,19 +515,19 @@ function panelPeople(P){
   $('#ap').onclick=async()=>{const n=$('#np').value.trim();if(!n)return;if(S.people.some(p=>p.name.toLowerCase()===n.toLowerCase())){toast('Tato osoba už existuje.');return}
     try{await B.put('people',rid(),{name:n,active:true,role:'osoba'});toast('Přidáno: '+n);renderPanel();$('#np')?.focus()}catch(err){toast('Uložení se nepodařilo.')}};
   $('#np').onkeydown=k=>{if(k.key==='Enter')$('#ap').click()};
-  for(const s of P.querySelectorAll('[data-role]'))s.onchange=async()=>{const v=s.value;if(await put(s.dataset.role,n=>n.role=v)){toast(`Úroveň: ${v==='admin'?'Admin':'Osoba'}.`);fin()}};
+  for(const s of P.querySelectorAll('[data-role]'))s.onchange=async()=>{const v=s.value,pp=S.people.find(x=>x.id===s.dataset.role);if(v!=='admin'&&pp&&isLastAdmin(pp)){toast('Musí zůstat aspoň jeden Admin.');renderPanel();return}if(await put(s.dataset.role,n=>n.role=v)){toast(`Úroveň: ${v==='admin'?'Admin':'Osoba'}.`);fin()}};
   for(const b of P.querySelectorAll('[data-pw]'))b.onclick=()=>{setState.edit='pw:'+b.dataset.pw;setState.confirm=null;renderPanel();$('#pw1').focus()};
   for(const b of P.querySelectorAll('[data-pj]'))b.onclick=()=>{setState.edit='pj:'+b.dataset.pj;setState.confirm=null;renderPanel()};
   for(const b of P.querySelectorAll('[data-ed]'))b.onclick=()=>{setState.edit='n:'+b.dataset.ed;setState.confirm=null;renderPanel();$('#ein').select()};
-  for(const b of P.querySelectorAll('[data-rm]'))b.onclick=()=>{setState.confirm=b.dataset.rm;setState.edit=null;renderPanel()};
+  for(const b of P.querySelectorAll('[data-rm]'))b.onclick=()=>{const pp=S.people.find(x=>x.id===b.dataset.rm);if(pp&&isLastAdmin(pp)){toast('Musí zůstat aspoň jeden Admin.');return}setState.confirm=b.dataset.rm;setState.edit=null;renderPanel()};
   if(P.querySelector('[data-cn]'))P.querySelector('[data-cn]').onclick=()=>{setState.confirm=null;renderPanel()};
-  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const id=setState.confirm;try{await B.del('people',id);if(person&&person.id===id)person=null;toast('Odebráno.')}catch(err){toast('Odebrání se nepodařilo.')}fin()};
+  if(P.querySelector('[data-cy]'))P.querySelector('[data-cy]').onclick=async()=>{const id=setState.confirm,pp=S.people.find(x=>x.id===id);if(pp&&isLastAdmin(pp)){toast('Musí zůstat aspoň jeden Admin.');setState.confirm=null;renderPanel();return}try{await B.del('people',id);if(person&&person.id===id)person=null;toast('Odebráno.')}catch(err){toast('Odebrání se nepodařilo.')}fin()};
   if($('#esave')){const id=e.slice(2),sv=async()=>{const n=$('#ein').value.trim();if(n&&await put(id,d=>d.name=n)){toast('Uloženo.');fin()}};$('#esave').onclick=sv;$('#ein').onkeydown=k=>{if(k.key==='Enter')sv()}}
   if($('#pwf')){const id=e.slice(3);
     $('#pwf').onsubmit=async ev=>{ev.preventDefault();const a=$('#pw1').value,b=$('#pw2').value;
       if(a.length<4){$('#pwerr').textContent='Heslo musí mít aspoň 4 znaky.';return}if(a!==b){$('#pwerr').textContent='Hesla se neshodují.';return}
       const pw=await makePw(a);if(await put(id,d=>d.pw=pw)){toast('Heslo nastaveno.');fin()}};
-    if($('#pwdel'))$('#pwdel').onclick=async()=>{if(await put(id,d=>delete d.pw)){toast('Heslo odebráno.');fin()}}}
+    if($('#pwdel'))$('#pwdel').onclick=async()=>{const pp=S.people.find(x=>x.id===id);if(pp&&isLastAdmin(pp)){toast('Jedinému Adminovi nelze heslo odebrat.');return}if(await put(id,d=>delete d.pw)){toast('Heslo odebráno.');fin()}}}
   if($('#pjsave')){const id=e.slice(3);
     $('#pjall').onchange=ev=>{for(const c of P.querySelectorAll('[data-pjc]')){c.disabled=ev.target.checked;if(ev.target.checked)c.checked=true}};
     $('#pjsave').onclick=async()=>{const all=$('#pjall').checked,ids=[...P.querySelectorAll('[data-pjc]')].filter(c=>c.checked).map(c=>c.dataset.pjc);
