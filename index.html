@@ -181,7 +181,7 @@ const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return dkey(d)};
 function nowIso(){const d=new Date(),o=-d.getTimezoneOffset(),a=Math.abs(o);return `${dkey(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}${o>=0?'+':'-'}${p2(a/60|0)}:${p2(a%60)}`}
 const fmt=t=>{const[d,h]=t.split('T');const[y,m,dd]=d.split('-');return `${+dd}. ${+m}. ${y} ${h.slice(0,8)}`};
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400)}
-const VER='3.14 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
+const VER='3.15 · 15. 12. 2026',HOST=location.hostname.includes('vercel')?'Vercel':/claude/.test(location.hostname)?'Claude':(location.hostname||'místní soubor');
 
 const S={scenes:[],people:[],settings:{},recs:[],mode:'loading',store:null,db:null,ready:false,cfg:{},admin:false,canWrite:true,assets:null,dl:null,loaded:false,err:false};
 let B=null,person=null;
@@ -235,12 +235,13 @@ function docRecords(b){
     mine=top?{id:top.id,date:d,n:top.n||0,items:[...(top.items||[])]}:{id:`${d}_${dev}_0`,date:d,n:0,items:[]}};
   const strip=i=>{const{device,date,...r}=i;return r};
   b.addItems=async list=>{
-    const groups={};for(const i of list){const k=String(i.t).slice(0,10)+'|'+(i.device||dev);(groups[k]=groups[k]||[]).push(strip(i))}
-    for(const[k,q]of Object.entries(groups)){const[date,device]=k.split('|');
-      if(date===today()&&device===dev){if(!mine||mine.date!==today())await load();
-        let items=mine.items.concat(q),id=mine.id,n=mine.n;if(items.length>900){n++;id=`${mine.date}_${dev}_${n}`;items=q.slice()}
-        await b.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items}}
-      else for(let a=0;a<q.length;a+=900)await b.put('rec',`${date}_${device}_m${rid()}`,{date,device,n:0,items:q.slice(a,a+900)})}
+    const td=today(),cur=[],other={};
+    for(const i of list){const dv=i.device||dev,r=strip(i);if(String(i.t).slice(0,10)===td&&dv===dev)cur.push(r);else(other[dv]=other[dv]||[]).push(r)}
+    if(cur.length){if(!mine||mine.date!==td)await load();
+      let items=mine.items.concat(cur),id=mine.id,n=mine.n;if(items.length>900){n++;id=`${mine.date}_${dev}_${n}`;items=cur.slice()}
+      await b.put('rec',id,{date:mine.date,device:dev,n,items});mine={id,date:mine.date,n,items}}
+    for(const[device,q]of Object.entries(other)){q.sort((x,y)=>String(x.t)<String(y.t)?-1:1);
+      for(let k=0;k<q.length;k+=900){const ch=q.slice(k,k+900),date=String(ch[ch.length-1].t).slice(0,10);await b.put('rec',`${date}_${device}_m${rid()}`,{date,device,n:0,items:ch})}}
   };
   b.delItems=async ids=>{const del=new Set(ids);let n=0,bad=0;
     for(const d of await b.allRecs()){const it=d.items||[],keep=it.filter(i=>!del.has(i.id));if(keep.length===it.length)continue;
@@ -617,7 +618,7 @@ function viewRecords(){
     modal(`<h3>Smazat ${n} ${n===1?'záznam':n<5?'záznamy':'záznamů'}?</h3><p>Vybrané záznamy zmizí ze seznamu, přehledů i exportu. Smazání nejde vrátit.</p><div class="row"><button class="btn" id="mn">Ne</button><button class="btn d" id="my">Smazat</button></div>`);
     $('#mn').onclick=closeM;$('#my').onclick=async()=>{closeM();const r=await deleteRecords(items().filter(i=>SEL.has(i.id)&&canDel(i)).map(i=>i.id));SEL.clear();toast(r.ok?`Smazáno ${r.n} záznamů.`:'Část záznamů se nepodařilo smazat.');viewRecords()}};
   const csv=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;return '﻿'+['cas;datum;hodina;osoba;projekt;vystup;kod;zona;x;y;stav;zarizeni',...rows.map(i=>[i.t,i.t.slice(0,10),i.t.slice(11,13),q(i.pn),q(i.sn),q(i.zn),q(i.zc),q(i.zz||''),i.x,i.y,i.st,i.dev].join(';'))].join('\n')};
-  $('#rcsv').onclick=async()=>{if(!S.dl){toast('Stažení tu není dostupné – použij Kopírovat.');return}try{await S.dl.save({filename:`zaznamy-${today()}.csv`,data:csv()})}catch(e){toast('Stažení se nepodařilo.')}};
+  $('#rcsv').onclick=async()=>{try{await saveText(`zaznamy-${today()}.csv`,csv(),'text/csv;charset=utf-8')}catch(e){toast('Stažení se nepodařilo.')}};
   $('#rcp').onclick=async()=>{try{await navigator.clipboard.writeText(csv().slice(1));toast('Zkopírováno – vlož do Excelu.')}catch(e){toast('Kopírování se nepodařilo.')}};
 }
 
@@ -806,6 +807,30 @@ function panelProject(P){
     upd(q=>q.codes.push({id:'c'+rid(),name:n,code:$('#ncc').value.trim(),color:COLORS[q.codes.length%8]}))};
   $('#ncn').onkeydown=k=>{if(k.key==='Enter')$('#nca').click()};
 }
+async function saveText(filename,data,type){
+  if(S.dl){await S.dl.save({filename,data});return}
+  const u=URL.createObjectURL(new Blob([data],{type:type||'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+/* záloha: projekty (s obrázky), osoby, nastavení a všechny záznamy v jednom souboru */
+const toDataUrl=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function makeBackup(msg){
+  const scenes=[];for(const sc of S.scenes){const d=JSON.parse(JSON.stringify(sc));msg(`Obrázky ${scenes.length+1}/${S.scenes.length}…`);
+    if(d.img&&!/^data:/.test(d.img))try{d.img=await toDataUrl(await srcBlob(sc));d.asset=''}catch(e){}scenes.push(d)}
+  msg('Záznamy…');const records=[];for(const d of await B.allRecs())for(const i of d.items||[])records.push({...i,device:i.device||d.device});
+  for(const i of LS.get('fm.queue',[]))if(!records.some(r=>r.id===i.id))records.push({...i,device:dev});
+  return{app:'fantomas-medour',format:1,created:nowIso(),version:VER,scenes,people:S.people,settings:S.settings||{},records};
+}
+async function importBackup(bk,msg){
+  const blob=async u=>(await fetch(u)).blob();let i=0;
+  for(const sc of bk.scenes||[]){const{id,...d}=sc;msg(`Projekty ${++i}/${bk.scenes.length}…`);
+    if(/^data:/.test(d.img||'')){if(S.mode==='db'&&S.assets){const a=await S.assets.upload(await blob(d.img));d.img=a.url||('/_blob/'+a.id);d.asset=a.id}else if(B.upload){d.img=await B.upload(await blob(d.img));d.asset=''}}
+    await B.put('scenes',id,d)}
+  msg('Osoby…');for(const p of bk.people||[]){const{id,...d}=p;await B.put('people',id,d)}
+  if(bk.settings&&Object.keys(bk.settings).length)await B.put('settings','app',bk.settings);
+  msg('Záznamy…');const have=new Set();for(const d of await B.allRecs())for(const x of d.items||[])have.add(x.id);
+  const nw=(bk.records||[]).filter(x=>x&&x.id&&x.t&&!have.has(x.id));
+  for(let k=0;k<nw.length;k+=500){msg(`Záznamy ${Math.min(k+500,nw.length)}/${nw.length}…`);await B.addItems(nw.slice(k,k+500))}
+  return `Nahráno: ${(bk.scenes||[]).length} projektů, ${(bk.people||[]).length} osob, ${nw.length} nových záznamů${(bk.records||[]).length-nw.length?` (${(bk.records||[]).length-nw.length} už tu bylo)`:''}.`;
+}
 async function upImage(file){
   toast('Zpracovávám obrázek…');
   try{const url=URL.createObjectURL(file);const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
@@ -845,9 +870,20 @@ function panelStorage(P){
     ${setState.stConfirm?`<div class="card" style="border-color:#f5a524"><b>Převést data do úložiště „${esc(STORES[sel.type])}“?</b><br>Zkopíruje se ${S.scenes.length} projektů, ${S.people.length} osob, nastavení a všechny záznamy. Dosavadní úložiště zůstane beze změny; záznamy, které už v cíli jsou, se přeskočí.<div class="row" style="margin-top:8px"><button class="btn s p" id="stMy">Převést</button><button class="btn s" id="stMn">Zrušit</button></div></div>`:''}
     <p id="stmsg" class="mut" style="font-size:14px;margin:0" aria-live="polite"></p>
     <details><summary class="mut" style="cursor:pointer">config.json pro nasazení ve firmě</summary><p class="mut" style="font-size:14px">Ulož jako <b>config.json</b> vedle index.html. Všechna zařízení pak použijí toto úložiště; s <code>"lock": true</code> ho nepůjde v zařízení změnit.</p><pre style="white-space:pre-wrap;background:#0001;padding:8px;border-radius:8px">${esc(cfgJson)}</pre></details>
-   </div>`):''}</div>`;
+   </div>`):''}</div>
+  ${S.admin?`<div class="sec"><h3 style="font-size:16px">Záloha dat</h3>
+   <p class="mut" style="font-size:14px">Jeden soubor s projekty (včetně obrázků), osobami, nastavením a všemi záznamy. Slouží jako záloha nebo k přenosu dat jinam – například z verze na Claude do verze na Vercelu. Obsahuje osobní údaje, ukládej ho bezpečně.</p>
+   <div class="row"><button class="btn s" id="bkD">Stáhnout zálohu</button><button class="btn s" id="bkU">Nahrát zálohu</button><input type="file" id="bkF" accept=".json,application/json" hidden></div>
+   ${setState.bk?`<div class="card" style="border-color:#f5a524;margin-top:10px"><b>Nahrát zálohu ze dne ${esc(setState.bk.created?fmt(setState.bk.created):'?')}?</b><p style="margin:6px 0">Do úložiště „${esc(STORES[(S.store||{}).type]||'')}“ se nahraje ${(setState.bk.scenes||[]).length} projektů, ${(setState.bk.people||[]).length} osob a nastavení – projekty a osoby se stejným ID se přepíšou. Přidá se až ${(setState.bk.records||[]).length} záznamů; ty, které tu už jsou, se přeskočí. Ostatní data zůstanou.</p><div class="row"><button class="btn s p" id="bkY">Nahrát</button><button class="btn s" id="bkN">Zrušit</button></div></div>`:''}
+   <p id="bkmsg" class="mut" style="font-size:14px;margin:6px 0 0" aria-live="polite"></p></div>`:''}`;
   $('#sf').onclick=()=>{queueFlush();chain.then(()=>{toast(qlen()?'Odeslání se nepodařilo, zkusím to později.':'Odesláno.');renderPanel()})};
   if(!S.admin)return;
+  const bmsg=(t,bad)=>{const m=$('#bkmsg');if(m){m.textContent=t;m.style.color=bad?'var(--bad)':''}};
+  $('#bkD').onclick=async()=>{const b=$('#bkD');b.disabled=true;try{const bk=await makeBackup(bmsg);await saveText(`fantomas-medour-zaloha-${today()}.json`,JSON.stringify(bk),'application/json');bmsg(`Záloha stažena: ${bk.scenes.length} projektů, ${bk.people.length} osob, ${bk.records.length} záznamů.`)}catch(e){bmsg('Zálohu se nepodařilo vytvořit: '+(e.message||''),true)}b.disabled=false};
+  $('#bkU').onclick=()=>$('#bkF').click();
+  $('#bkF').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const bk=JSON.parse(await f.text());if(bk.app!=='fantomas-medour'||!Array.isArray(bk.records))throw 0;setState.bk=bk;renderPanel()}catch(err){bmsg('Tohle není záloha aplikace Fantomas a Medour.',true)}};
+  if($('#bkN'))$('#bkN').onclick=()=>{setState.bk=null;renderPanel()};
+  if($('#bkY'))$('#bkY').onclick=async()=>{$('#bkY').disabled=true;const bk=setState.bk;try{const r=await importBackup(bk,bmsg);setState.bk=null;renderPanel();bmsg(r)}catch(err){bmsg('Nahrání se nepodařilo: '+(err.message||''),true);$('#bkY').disabled=false}};
   $('#ss').onclick=async()=>{try{await B.put('settings','app',{...S.settings,delay:Math.min(60,Math.max(0,+$('#sd').value||0)),confirm:$('#sc').checked,outside:$('#so').value});toast('Uloženo.')}catch(e){toast('Uložení se nepodařilo.')}};
   if(lock)return;
   const read=()=>{const o={type:$('#stt').value};for(const i of P.querySelectorAll('[data-sx]'))if(i.value.trim())o[i.dataset.sx]=i.value.trim();setState.st=o;return o};
